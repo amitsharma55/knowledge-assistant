@@ -161,8 +161,12 @@ up() {
   kubectl -n knowledge-assistant rollout restart deploy/chat-api deploy/ui
   kubectl -n knowledge-assistant rollout status deploy/chat-api --timeout=180s
   kubectl -n knowledge-assistant rollout status deploy/ui --timeout=180s
-  kubectl -n knowledge-assistant wait --for=condition=complete job/reseed --timeout=600s
 
+  # Point DNS at the ALB and print the URL BEFORE waiting on reseed. The ALB is
+  # provisioned by the controller as soon as the Ingress applies, independent of
+  # reseed; a reseed failure must not suppress the URL/CNAME (it used to abort
+  # `up` under `set -e` here, leaving a healthy ALB with no DNS record and no
+  # printed URL -- the "DNS not showing" symptom).
   local host=""
   local i
   for i in $(seq 1 60); do
@@ -180,6 +184,16 @@ up() {
     fi
   else
     echo "ingress has no ALB hostname yet; check: kubectl -n knowledge-assistant get ingress ka"
+  fi
+
+  # Reseed last, and non-fatally: the index backs the corpus, but the Job's own
+  # backoffLimit already retries through the OpenSearch warmup. If it still
+  # fails, say so loudly (and how to re-run) rather than killing `up` after the
+  # app is already reachable.
+  if ! kubectl -n knowledge-assistant wait --for=condition=complete job/reseed --timeout=600s; then
+    echo "WARNING: reseed did not complete; the corpus may be empty or stale." >&2
+    echo "  logs:  kubectl -n knowledge-assistant logs job/reseed --all-containers" >&2
+    echo "  retry: kubectl -n knowledge-assistant delete job reseed && kubectl apply -k '$gen'" >&2
   fi
 }
 

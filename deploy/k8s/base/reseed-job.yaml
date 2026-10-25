@@ -4,7 +4,13 @@ metadata:
   name: reseed
   namespace: knowledge-assistant
 spec:
-  backoffLimit: 1
+  # A freshly-applied daily OpenSearch domain reports Active but briefly refuses
+  # connections (EnsureIndex sees "... /_mapping: EOF") while its endpoint warms
+  # up. That window is VPC-internal so deploy.sh can't probe it from the laptop;
+  # instead let the Job retry through it. Exponential backoff caps at ~6m, so 6
+  # retries span ~11m -- well past the warmup -- and a genuinely broken index
+  # still fails the Job after that.
+  backoffLimit: 6
   template:
     spec:
       serviceAccountName: ingestion  # Pod Identity: S3 (read corpus) + Bedrock (embed) + OpenSearch (write)
