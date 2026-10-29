@@ -11,7 +11,8 @@ personal auto exposure written in Louisiana.
 The pipeline that produces it is shared across states and described in the data
 call pipeline document. The data elements Louisiana requires and the rules
 applied to them are Louisiana-specific and live in the Louisiana processing
-rules document.
+rules document. The reports built from those elements are listed, with their run
+order and dependencies, in the Louisiana report catalog.
 
 ## Scope
 
@@ -47,6 +48,39 @@ the underwriting team rather than the data team.
   than read from the policy record, since older policies predate parish coding
 - Catastrophe loss coding from the claims warehouse, used to separate
   hurricane-related losses from attritional ones
+
+## Redshift source extract
+
+The current-term extract reads these conformed columns from the Redshift
+warehouse. They are the raw inputs; parish, coastal zone and catastrophe
+classification are enriched downstream and are not read from Redshift.
+
+- `policy_number` — the policy identifier, and the key every other extract and
+  report joins on
+- `line_of_business` — personal residential property or personal auto; a row in
+  any other line is dropped at extract, since the Louisiana data call covers
+  only these two
+- `coverage_code` — the coverage within the line, carried through to the
+  coverage-breakdown and premium reports
+- `written_premium` and `earned_premium` — both are pulled; LDI reports earned
+  premium, but written is needed for the reconciliation back to the ledger
+- `exposure_count` — in-force policy and location counts, aggregated to parish
+  after geocoding
+- `total_insured_value` — per-location insured value, the exposure measure that
+  feeds the coverage-breakdown and the catastrophe model extract
+- `paid_loss`, `incurred_loss` and `case_reserve` — current-term loss figures;
+  the three-year loss history LDI requires comes from the mainframe, not here
+- `policy_effective_date` and `policy_expiration_date` — used to place a policy
+  in the reporting period and to compute earned exposure
+- `risk_address`, `risk_zip` — the raw risk location; `parish_code` is assigned
+  from these by the geocoding service at extract time, not stored on the policy
+- `construction_type`, `year_built`, `roof_age_years` — property
+  characteristics; `roof_age_years` is required on residential and drives the
+  fortified-roof mitigation report
+
+A column that is null where the Louisiana processing rules require a value
+raises a validation exception rather than failing the extract, so reviewers see
+every gap at once on the exceptions report.
 
 ## Contacts
 
