@@ -13,6 +13,9 @@
   "acm_certificate_arn": {"value": "arn:aws:acm:us-east-1:123456789012:certificate/ka-app-cert"},
   "app_hostname": {"value": "app.knowledge-assistant.click"},
   "route53_zone_id": {"value": "Z01840071WC900TKY3N8E"},
+  "usage_table_name": {"value": "ka-token-usage"},
+  "usage_team_limits_json": {"value": "{\"coupa\":{\"daily_tokens\":2000000,\"monthly_cost_usd\":150},\"star\":{\"daily_tokens\":500000,\"monthly_cost_usd\":40}}"},
+  "usage_alarm_fraction": {"value": 0.8},
   "verify_expectations": {"value": {
     "cluster_name": "ka-daily",
     "opensearch_domain": "ka-daily-os",

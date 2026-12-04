@@ -74,3 +74,22 @@ output "route53_zone_id" {
   description = "Foundation's public hosted zone; deploy.sh upserts the app record into it."
   value       = local.foundation.route53_zone_id
 }
+
+# Token usage config for chat-api, from foundation. try(): a foundation applied
+# before token usage existed lacks these outputs, and the daily stack must
+# still plan every morning. The empty values leave chat-api's metering off.
+
+output "usage_table_name" {
+  description = "Foundation's token-usage DynamoDB table; deploy.sh renders it into ka-config (KA_USAGE_TABLE). Empty turns metering off."
+  value       = try(local.foundation.usage_table_name, "")
+}
+
+output "usage_team_limits_json" {
+  description = "Foundation's per-team usage limits as JSON (KA_TEAM_USAGE_LIMITS)."
+  value       = try(local.foundation.usage_team_limits_json, "")
+}
+
+output "usage_alarm_fraction" {
+  description = "Foundation's usage alarm fraction (KA_USAGE_ALARM_FRACTION); empty means chat-api's default."
+  value       = try(local.foundation.usage_alarm_fraction, "")
+}

@@ -30,5 +30,34 @@ if grep -A1 'name: ka-config' <<<"$rendered" | grep -q 'namespace: knowledge-ass
 else
   echo "FAIL  ka-config not namespaced to knowledge-assistant"; fail=1
 fi
+# Token usage config: one source (foundation tfvars) reaches chat-api through
+# ka-config. The limits JSON must survive YAML intact for chat-api to parse it.
+check "usage_table: ka-token-usage"           "ka-config usage_table set"
+check "usage_alarm_fraction: \"0.8\""          "ka-config usage_alarm_fraction set"
+# kustomize writes the ConfigMap's data before its kind, so match the data line
+# itself (two-space indent; the chat-api env ref reads "key: team_usage_limits").
+limits=$(grep '^  team_usage_limits: ' <<<"$rendered" | sed 's/^  team_usage_limits: //; s/^'"'"'//; s/'"'"'$//' || true)
+if [ "$(jq -c . <<<"$limits" 2>/dev/null)" = '{"coupa":{"daily_tokens":2000000,"monthly_cost_usd":150},"star":{"daily_tokens":500000,"monthly_cost_usd":40}}' ]; then
+  echo "PASS  ka-config team_usage_limits is the JSON chat-api parses"
+else
+  echo "FAIL  team_usage_limits mangled: $limits"; fail=1
+fi
+for key in usage_table team_usage_limits usage_alarm_fraction; do
+  check "key: $key" "chat-api reads $key from ka-config"
+done
+
+# A daily stack applied before token usage existed has none of these outputs:
+# the values must render empty (metering off), never the string "null".
+old=$(mktemp)
+jq 'del(.usage_table_name, .usage_team_limits_json, .usage_alarm_fraction)' "$here/fixture-outputs.json" > "$old"
+DEPLOY_OUTPUTS_JSON="$old" "$root/deploy/k8s/deploy.sh" render v1.2.3 >/dev/null
+rm -f "$old"
+legacy=$(kubectl kustomize "$root/deploy/k8s/.generated")
+if grep -qE 'usage_table: (""|null|$)' <<<"$legacy" && ! grep -q 'null' <<<"$(grep -E 'usage_|team_usage' <<<"$legacy")"; then
+  echo "PASS  missing usage outputs render empty, not \"null\""
+else
+  echo "FAIL  missing usage outputs: $(grep -E 'usage_table:|team_usage_limits:|usage_alarm_fraction:' <<<"$legacy")"; fail=1
+fi
+
 [ "$fail" -eq 0 ] || { echo "render_test FAILED"; exit 1; }
 echo "render_test passed"

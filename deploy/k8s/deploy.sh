@@ -35,6 +35,12 @@ render() {
   bucket=$(out '.docs_bucket.value')
   local cert_arn
   cert_arn=$(out '.acm_certificate_arn.value')
+  # Token usage config. `// empty` turns an output an older stack lacks into
+  # "", not the string "null": an empty table leaves chat-api's metering off.
+  local usage_table usage_limits usage_fraction
+  usage_table=$(out '.usage_table_name.value // empty')
+  usage_limits=$(out '.usage_team_limits_json.value // empty')
+  usage_fraction=$(out '.usage_alarm_fraction.value // empty')
   mkdir -p "$gen"
   cat > "$gen/kustomization.yaml" <<YAML
 apiVersion: kustomize.config.k8s.io/v1beta1
@@ -60,6 +66,10 @@ configMapGenerator:
     literals:
       - opensearch_url=https://$os
       - docs_bucket=$bucket
+      - usage_table=$usage_table
+      # Single-quoted: the limits are JSON, which must reach chat-api intact.
+      - 'team_usage_limits=$usage_limits'
+      - usage_alarm_fraction=$usage_fraction
     options:
       disableNameSuffixHash: true
 YAML

@@ -81,6 +81,10 @@ override_data {
       acm_certificate_arn = "arn:aws:acm:us-east-1:123456789012:certificate/zz-app-cert"
       app_hostname        = "app.example.test"
       route53_zone_id     = "Z0TEST0ZONE0ID"
+
+      usage_table_name       = "zz-token-usage"
+      usage_team_limits_json = "{\"star\":{\"daily_tokens\":500000,\"monthly_cost_usd\":40}}"
+      usage_alarm_fraction   = 0.8
     }
   }
 }
@@ -225,5 +229,56 @@ run "pod_identity_bindings" {
   assert {
     condition     = output.app_hostname == "app.example.test" && output.acm_certificate_arn != "" && output.route53_zone_id != ""
     error_message = "TLS values (hostname, cert ARN, zone) must be passed through from foundation for deploy.sh"
+  }
+}
+
+run "usage_config_passes_through_for_deploy" {
+  command = plan
+
+  assert {
+    condition     = output.usage_table_name == "zz-token-usage" && output.usage_alarm_fraction == 0.8
+    error_message = "The usage table and alarm fraction must pass through from foundation for deploy.sh."
+  }
+
+  assert {
+    condition     = jsondecode(output.usage_team_limits_json).star.daily_tokens == 500000
+    error_message = "usage_team_limits_json must pass through unchanged."
+  }
+}
+
+# A foundation applied before token usage existed has none of these outputs.
+# The daily stack must still plan -- day.sh up runs every morning -- and the
+# empty values leave chat-api's metering off.
+run "usage_config_is_empty_when_foundation_predates_it" {
+  command = plan
+
+  override_data {
+    target = data.terraform_remote_state.foundation
+    values = {
+      outputs = {
+        aws_region                   = "us-east-1"
+        vpc_id                       = "vpc-0abc"
+        subnet_ids                   = ["subnet-0a", "subnet-0b"]
+        opensearch_security_group_id = "sg-0os"
+        eks_cluster_role_arn         = "arn:aws:iam::123456789012:role/zz-eks-cluster"
+        eks_node_role_arn            = "arn:aws:iam::123456789012:role/zz-eks-node"
+        admin_principal_arn          = "arn:aws:iam::123456789012:user/tester"
+        docs_bucket                  = "zz-docs-123456789012"
+        ecr_repository_urls          = { "knowledge-assistant/chat-api" = "x" }
+        pod_role_arns = {
+          "chat-api"          = "arn:aws:iam::123456789012:role/zz-chat-api"
+          "ingestion"         = "arn:aws:iam::123456789012:role/zz-ingestion"
+          "aws-lb-controller" = "arn:aws:iam::123456789012:role/zz-lb"
+        }
+        acm_certificate_arn = ""
+        app_hostname        = "app.example.test"
+        route53_zone_id     = "Z0TEST0ZONE0ID"
+      }
+    }
+  }
+
+  assert {
+    condition     = output.usage_table_name == "" && output.usage_team_limits_json == "" && output.usage_alarm_fraction == ""
+    error_message = "Missing foundation usage outputs must become empty strings, not a failed plan."
   }
 }

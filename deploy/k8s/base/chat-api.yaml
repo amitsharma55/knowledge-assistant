@@ -76,6 +76,15 @@ spec:
               value: '{"coupa":{"serviceNowGroup":"Coupa AWS Middleware"},"star":{"serviceNowGroup":"Star Reporting"},"hr":{"serviceNowGroup":"HR WorkDay"}}'
             - name: KA_OPENSEARCH_URL
               valueFrom: { configMapKeyRef: { name: ka-config, key: opensearch_url } }
+            # Token metering, all from foundation tfvars via deploy.sh render.
+            # An empty table (a foundation applied before token usage) leaves
+            # metering off. optional: base must still render without the overlay.
+            - name: KA_USAGE_TABLE
+              valueFrom: { configMapKeyRef: { name: ka-config, key: usage_table, optional: true } }
+            - name: KA_TEAM_USAGE_LIMITS
+              valueFrom: { configMapKeyRef: { name: ka-config, key: team_usage_limits, optional: true } }
+            - name: KA_USAGE_ALARM_FRACTION
+              valueFrom: { configMapKeyRef: { name: ka-config, key: usage_alarm_fraction, optional: true } }
             # In-cluster ephemeral Postgres (deploy/k8s/base/postgres.yaml).
             # Chats persist while the stack is up and die with it (emptyDir).
             - name: KA_POSTGRES_DSN
