@@ -125,8 +125,8 @@
   - the Claude inference-profile ARN plus its foundation-model ARNs in the profile's regions (new variable `chat_api_bedrock_inference_profile_ids`).
 - [ ] Variables:
   - `usage_team_limits`: `map(object({ daily_tokens = number, monthly_cost_usd = number }))`, validated so every value is > 0;
-  - `usage_alarm_fraction`: validated to 0 < f ≤ 1;
-  - `usage_retention_days`.
+  - `usage_alarm_fraction`: validated to 0 < f ≤ 1.
+  - (No retention variable: chat-api sets each item's `expiresAt` from `KA_USAGE_RETENTION_DAYS`; Terraform only switches TTL on.)
 - [ ] `aws_sns_topic` + email subscriptions from `alert_emails`.
 - [ ] Alarms:
   - one per team via `for_each = var.usage_team_limits`: `KA/Tokens` `InputTokens` + `OutputTokens` (metric math sum) for `Team=<key>`, period 86400, threshold `daily_tokens × usage_alarm_fraction`, `treat_missing_data = notBreaching`;

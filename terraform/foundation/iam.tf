@@ -3,7 +3,21 @@
 
 locals {
   bedrock_model_arn_prefix = "arn:${data.aws_partition.current.partition}:bedrock:${var.aws_region}::foundation-model"
-  managed_policy_prefix    = "arn:${data.aws_partition.current.partition}:iam::aws:policy"
+
+  # A cross-region inference profile routes to its foundation model in several
+  # regions, so the model is granted in any region -- but only when called
+  # through one of these profiles (bedrock:InferenceProfileArn).
+  claude_profile_arns = [
+    for id in var.chat_api_bedrock_inference_profile_ids :
+    "arn:${data.aws_partition.current.partition}:bedrock:${var.aws_region}:${data.aws_caller_identity.current.account_id}:inference-profile/${id}"
+  ]
+  claude_model_arns = [
+    for id in var.chat_api_bedrock_inference_profile_ids :
+    "arn:${data.aws_partition.current.partition}:bedrock:*::foundation-model/${replace(id, "/^[a-z]+\\./", "")}"
+  ]
+  # The answer model streams and pre-counts its prompt near the context limit.
+  claude_actions        = ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream", "bedrock:CountTokens"]
+  managed_policy_prefix = "arn:${data.aws_partition.current.partition}:iam::aws:policy"
 
   # Pod Identity: roles trust the EKS pods service rather than one cluster's
   # OIDC issuer (IRSA), so they survive the cluster being recreated daily.
@@ -74,7 +88,7 @@ resource "aws_iam_role_policy" "chat_api" {
 
   policy = jsonencode({
     Version = "2012-10-17"
-    Statement = [
+    Statement = concat([
       {
         Sid      = "InvokeConfiguredModels"
         Effect   = "Allow"
@@ -90,7 +104,37 @@ resource "aws_iam_role_policy" "chat_api" {
           aws_secretsmanager_secret.servicenow.arn,
         ]
       },
-    ]
+      {
+        Sid      = "UsageRecords"
+        Effect   = "Allow"
+        Action   = ["dynamodb:PutItem", "dynamodb:Query"]
+        Resource = aws_dynamodb_table.usage.arn
+      },
+      {
+        # PutMetricData has no resource ARN; the namespace condition is the
+        # only way to keep chat-api out of other metrics.
+        Sid       = "UsageMetrics"
+        Effect    = "Allow"
+        Action    = "cloudwatch:PutMetricData"
+        Resource  = "*"
+        Condition = { StringEquals = { "cloudwatch:namespace" = local.usage_metric_namespace } }
+      },
+      ], [
+      # Present only when an inference profile is configured.
+      for st in [{
+        Sid      = "InvokeClaudeInferenceProfiles"
+        Effect   = "Allow"
+        Action   = local.claude_actions
+        Resource = local.claude_profile_arns
+        },
+        {
+          Sid       = "ClaudeModelsViaProfile"
+          Effect    = "Allow"
+          Action    = local.claude_actions
+          Resource  = local.claude_model_arns
+          Condition = { StringLike = { "bedrock:InferenceProfileArn" = local.claude_profile_arns } }
+      }] : st if length(local.claude_profile_arns) > 0
+    ])
   })
 }
 

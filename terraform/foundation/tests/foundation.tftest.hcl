@@ -51,6 +51,21 @@ mock_provider "aws" {
     }
   }
 
+  # Fixed so the chat-api policy and the alarms' actions are known at plan time.
+  override_resource {
+    target = aws_dynamodb_table.usage
+    values = {
+      arn = "arn:aws:dynamodb:us-east-1:123456789012:table/zz-token-usage"
+    }
+  }
+
+  override_resource {
+    target = aws_sns_topic.usage_alerts
+    values = {
+      arn = "arn:aws:sns:us-east-1:123456789012:zz-usage-alerts"
+    }
+  }
+
   override_data {
     target = data.aws_route53_zone.app
     values = {
@@ -103,6 +118,15 @@ variables {
   chat_api_bedrock_model_ids  = ["zz.embed-v1", "zz.chat-v1"]
   ingestion_bedrock_model_ids = ["zz.embed-v1"]
   lb_controller_policy_file   = "policies/aws-lb-controller-v3.5.0.json"
+
+  chat_api_bedrock_inference_profile_ids = []
+
+  # token usage
+  usage_team_limits = {
+    coupa = { daily_tokens = 2000000, monthly_cost_usd = 150 }
+    star  = { daily_tokens = 500000, monthly_cost_usd = 40 }
+  }
+  usage_alarm_fraction = 0.8
 
   # budget
   budget_limit_usd               = 50
@@ -393,5 +417,178 @@ run "outputs_expose_what_the_daily_stack_and_verify_need" {
   assert {
     condition     = output.app_hostname == "app.example.test" && output.route53_zone_id == "Z0TEST0ZONE0ID"
     error_message = "TLS outputs must expose the app hostname and its hosted zone for deploy.sh."
+  }
+}
+
+run "usage_table_is_keyed_by_team_month_with_ttl" {
+  command = plan
+
+  assert {
+    condition     = aws_dynamodb_table.usage.name == "zz-token-usage" && aws_dynamodb_table.usage.billing_mode == "PAY_PER_REQUEST"
+    error_message = "The usage table must be <name_prefix>-token-usage, billed on demand."
+  }
+
+  assert {
+    condition     = aws_dynamodb_table.usage.hash_key == "pk" && aws_dynamodb_table.usage.range_key == "sk"
+    error_message = "Keys must be pk/sk: usagestore writes TEAM#<team>#<YYYY-MM> and <time>#<queryId>."
+  }
+
+  assert {
+    condition     = one(aws_dynamodb_table.usage.ttl).attribute_name == "expiresAt" && one(aws_dynamodb_table.usage.ttl).enabled
+    error_message = "TTL must be on expiresAt, which chat-api sets from KA_USAGE_RETENTION_DAYS."
+  }
+
+  assert {
+    condition     = one(aws_dynamodb_table.usage.point_in_time_recovery).enabled && aws_dynamodb_table.usage.deletion_protection_enabled
+    error_message = "The usage table is the cost record: keep point-in-time recovery and deletion protection on."
+  }
+}
+
+run "chat_api_writes_usage_records_and_only_its_own_metrics" {
+  command = plan
+
+  assert {
+    condition = one([
+      for st in jsondecode(aws_iam_role_policy.chat_api.policy).Statement : st if st.Sid == "UsageRecords"
+      ]) == {
+      Sid      = "UsageRecords"
+      Effect   = "Allow"
+      Action   = ["dynamodb:PutItem", "dynamodb:Query"]
+      Resource = "arn:aws:dynamodb:us-east-1:123456789012:table/zz-token-usage"
+    }
+    error_message = "chat-api may only put and query items in the usage table."
+  }
+
+  assert {
+    condition = one([
+      for st in jsondecode(aws_iam_role_policy.chat_api.policy).Statement : st if st.Sid == "UsageMetrics"
+    ]).Condition == { StringEquals = { "cloudwatch:namespace" = "KA/Tokens" } }
+    error_message = "PutMetricData must be limited to the KA/Tokens namespace."
+  }
+
+  assert {
+    condition     = length([for st in jsondecode(aws_iam_role_policy.chat_api.policy).Statement : st if st.Sid == "InvokeClaudeInferenceProfiles"]) == 0
+    error_message = "With no inference profiles configured there must be no Claude statement."
+  }
+}
+
+run "chat_api_invokes_claude_only_through_its_inference_profile" {
+  command = plan
+
+  variables {
+    chat_api_bedrock_inference_profile_ids = ["us.anthropic.zz-claude-v1"]
+  }
+
+  assert {
+    condition = one([
+      for st in jsondecode(aws_iam_role_policy.chat_api.policy).Statement : st if st.Sid == "InvokeClaudeInferenceProfiles"
+    ]).Resource == ["arn:aws:bedrock:us-east-1:123456789012:inference-profile/us.anthropic.zz-claude-v1"]
+    error_message = "chat-api must invoke the configured inference profile."
+  }
+
+  assert {
+    condition = one([
+      for st in jsondecode(aws_iam_role_policy.chat_api.policy).Statement : st if st.Sid == "InvokeClaudeInferenceProfiles"
+    ]).Action == ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream", "bedrock:CountTokens"]
+    error_message = "The answer model streams and pre-counts tokens."
+  }
+
+  assert {
+    condition = one([
+      for st in jsondecode(aws_iam_role_policy.chat_api.policy).Statement : st if st.Sid == "ClaudeModelsViaProfile"
+      ]) == {
+      Sid       = "ClaudeModelsViaProfile"
+      Effect    = "Allow"
+      Action    = ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream", "bedrock:CountTokens"]
+      Resource  = ["arn:aws:bedrock:*::foundation-model/anthropic.zz-claude-v1"]
+      Condition = { StringLike = { "bedrock:InferenceProfileArn" = ["arn:aws:bedrock:us-east-1:123456789012:inference-profile/us.anthropic.zz-claude-v1"] } }
+    }
+    error_message = "The underlying model must be reachable in any region, but only through the profile."
+  }
+}
+
+run "one_daily_token_alarm_per_limited_team" {
+  command = plan
+
+  assert {
+    condition     = keys(aws_cloudwatch_metric_alarm.team_daily_tokens) == ["coupa", "star"]
+    error_message = "There must be one daily-token alarm per usage_team_limits entry."
+  }
+
+  assert {
+    condition = (
+      aws_cloudwatch_metric_alarm.team_daily_tokens["coupa"].threshold == 1600000 &&
+      aws_cloudwatch_metric_alarm.team_daily_tokens["star"].threshold == 400000
+    )
+    error_message = "Each threshold must be daily_tokens x usage_alarm_fraction."
+  }
+
+  assert {
+    condition = alltrue([
+      for a in aws_cloudwatch_metric_alarm.team_daily_tokens :
+      a.alarm_actions == toset(["arn:aws:sns:us-east-1:123456789012:zz-usage-alerts"]) && a.treat_missing_data == "notBreaching"
+    ])
+    error_message = "Team alarms must notify the usage topic and stay quiet on days with no traffic."
+  }
+
+  assert {
+    condition = toset(flatten([
+      for q in aws_cloudwatch_metric_alarm.team_daily_tokens["star"].metric_query :
+      q.metric == null ? [] : [for m in q.metric : "${m.namespace}/${m.metric_name}/${m.dimensions["Team"]}/${m.period}"]
+    ])) == toset(["KA/Tokens/InputTokens/star/86400", "KA/Tokens/OutputTokens/star/86400"])
+    error_message = "A team alarm must sum that team's input and output tokens over one day."
+  }
+}
+
+run "usage_alerts_go_to_alert_emails" {
+  command = plan
+
+  assert {
+    condition     = keys(aws_sns_topic_subscription.usage_alerts) == ["alerts@example.test"]
+    error_message = "Every alert_emails address must be subscribed to usage alerts."
+  }
+
+  assert {
+    condition     = aws_cloudwatch_metric_alarm.near_context_limit.alarm_actions == toset(["arn:aws:sns:us-east-1:123456789012:zz-usage-alerts"])
+    error_message = "The near-context-limit alarm must notify the usage topic."
+  }
+
+  assert {
+    condition     = keys(aws_cloudwatch_metric_alarm.bedrock_throttles) == ["zz.chat-v1", "zz.embed-v1"]
+    error_message = "Every model chat-api invokes needs a throttling alarm."
+  }
+}
+
+run "rejects_a_zero_team_limit" {
+  command = plan
+
+  variables {
+    usage_team_limits = { star = { daily_tokens = 0, monthly_cost_usd = 40 } }
+  }
+
+  expect_failures = [var.usage_team_limits]
+}
+
+run "rejects_an_alarm_fraction_over_one" {
+  command = plan
+
+  variables {
+    usage_alarm_fraction = 1.5
+  }
+
+  expect_failures = [var.usage_alarm_fraction]
+}
+
+run "outputs_carry_usage_config_for_the_deploy" {
+  command = plan
+
+  assert {
+    condition     = output.usage_table_name == "zz-token-usage" && output.usage_alarm_fraction == 0.8
+    error_message = "The deploy needs the usage table name and alarm fraction."
+  }
+
+  assert {
+    condition     = jsondecode(output.usage_team_limits_json) == { coupa = { daily_tokens = 2000000, monthly_cost_usd = 150 }, star = { daily_tokens = 500000, monthly_cost_usd = 40 } }
+    error_message = "usage_team_limits_json must be the shape chat-api's KA_TEAM_USAGE_LIMITS parses."
   }
 }

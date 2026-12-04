@@ -65,7 +65,9 @@ an indexer-side tally if reseed cost ever matters; it's one Titan pass per seed)
 ### Metrics (CloudWatch namespace `KA/Tokens`)
 
 Per query, one `PutMetricData` with the single dimension `Team` (the alarms are per team; per-model detail is in DynamoDB and `AWS/Bedrock`):
-`InputTokens`, `OutputTokens`, `CostUSD`, and `NearContextLimit` (0/1).
+`InputTokens`, `OutputTokens`, `CostUSD`; plus `NearContextLimit` (0/1) with no
+dimension, because one account-wide alarm watches it and an alarm only matches a
+metric's exact dimensions.
 Bedrock's own `AWS/Bedrock` metrics (`InputTokenCount`, `OutputTokenCount`,
 `InvocationThrottles` by `ModelId`) come free once Claude is on Bedrock.
 
@@ -159,7 +161,7 @@ No chart library.
 2. **Claude Sonnet 5.5 on Bedrock:** confirm the model / inference-profile ID,
    region availability, `CountTokens` support and default tokens-per-minute
    quota for this account before Task 2 ships.
-3. **Retention:** default 400 days (`usage_retention_days`) so a year-over-year
+3. **Retention:** default 400 days (`KA_USAGE_RETENTION_DAYS`, set by chat-api on each item's `expiresAt`) so a year-over-year
    month is visible. Shorter?
 
 ## Why not a Lambda

@@ -181,6 +181,16 @@ variable "ingestion_bedrock_model_ids" {
   }
 }
 
+variable "chat_api_bedrock_inference_profile_ids" {
+  description = "Bedrock cross-region inference profile IDs chat-api may invoke (the Claude answer model, e.g. us.anthropic.<model>). Each grants the profile and its underlying foundation model in any region, the latter only via the profile. Empty grants none."
+  type        = list(string)
+
+  validation {
+    condition     = alltrue([for id in var.chat_api_bedrock_inference_profile_ids : can(regex("^[a-z]+\\.[a-z0-9-]+\\..+$", id))])
+    error_message = "Each inference profile ID must be <geo>.<provider>.<model>, e.g. us.anthropic.<model>."
+  }
+}
+
 variable "lb_controller_policy_file" {
   description = "Path, relative to this stack, of the vendored AWS Load Balancer Controller IAM policy. Its version must match the controller the daily stack installs."
   type        = string
@@ -253,5 +263,30 @@ variable "app_hostname" {
   validation {
     condition     = endswith(var.app_hostname, ".${var.domain_name}")
     error_message = "app_hostname must be a subdomain of domain_name."
+  }
+}
+
+# ---- token usage ----
+
+variable "usage_team_limits" {
+  description = "Per-team token usage limits. The single source for the per-team CloudWatch alarms and, via the usage_team_limits_json output, the Admin Usage tab (KA_TEAM_USAGE_LIMITS). A team absent here has no limit and no alarm. Limits alert; they never block."
+  type = map(object({
+    daily_tokens     = number
+    monthly_cost_usd = number
+  }))
+
+  validation {
+    condition     = alltrue([for l in values(var.usage_team_limits) : l.daily_tokens > 0 && l.monthly_cost_usd > 0])
+    error_message = "Every team's daily_tokens and monthly_cost_usd must be positive."
+  }
+}
+
+variable "usage_alarm_fraction" {
+  description = "Share of a team's daily token limit at which its alarm fires; the Usage tab turns amber at the same point."
+  type        = number
+
+  validation {
+    condition     = var.usage_alarm_fraction > 0 && var.usage_alarm_fraction <= 1
+    error_message = "usage_alarm_fraction must be in (0, 1]."
   }
 }

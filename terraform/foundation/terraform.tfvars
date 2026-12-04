@@ -43,6 +43,11 @@ chat_api_bedrock_model_ids = [
 ingestion_bedrock_model_ids = ["amazon.titan-embed-text-v2:0"]
 lb_controller_policy_file   = "policies/aws-lb-controller-v3.5.0.json"
 
+# The Claude answer model's cross-region inference profile (KA_LLM_MODE=bedrock).
+# Empty until the Sonnet 5.5 profile id is confirmed in this account: list it
+# with `aws bedrock list-inference-profiles`, then add it here.
+chat_api_bedrock_inference_profile_ids = []
+
 # ---- budget ----
 # Account-wide; the expected daily-environment spend is about $60/month, so
 # the 100% alert is a deliberate monthly prompt.
@@ -50,6 +55,17 @@ budget_limit_usd               = 50
 budget_time_unit               = "MONTHLY"
 budget_actual_thresholds_pct   = [50, 80, 100]
 budget_forecast_thresholds_pct = [100]
+
+# ---- token usage ----
+# Per-team limits: the alarms and the Admin Usage tab both read these. A team
+# left out has no limit. Placeholder values -- set real ones per team.
+usage_team_limits = {
+  coupa = { daily_tokens = 2000000, monthly_cost_usd = 150 }
+  star  = { daily_tokens = 500000, monthly_cost_usd = 40 }
+  hr    = { daily_tokens = 300000, monthly_cost_usd = 25 }
+}
+# "Approaching" = 80% of a limit: the alarm fires and the Usage tab turns amber.
+usage_alarm_fraction = 0.8
 
 # ---- dns / tls ----
 # Domain registered in Route 53 (its public hosted zone already exists). The

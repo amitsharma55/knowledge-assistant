@@ -110,23 +110,25 @@ func (s *Store) put(ctx context.Context, item Item) error {
 
 // metrics publishes per-team totals. Team is the only dimension because the
 // alarms are per team; per-model detail is in DynamoDB, and Bedrock's own
-// AWS/Bedrock metrics already split by model.
+// AWS/Bedrock metrics already split by model. NearContextLimit has no
+// dimension: one account-wide alarm watches it, and an alarm only matches a
+// metric's exact dimensions. The DynamoDB item records which team it was.
 func (s *Store) metrics(ctx context.Context, item Item) error {
-	dims := []cwtypes.Dimension{{Name: aws.String("Team"), Value: aws.String(item.Team)}}
+	team := []cwtypes.Dimension{{Name: aws.String("Team"), Value: aws.String(item.Team)}}
 	near := 0.0
 	if item.NearLimit {
 		near = 1
 	}
-	datum := func(name string, v float64, unit cwtypes.StandardUnit) cwtypes.MetricDatum {
+	datum := func(name string, v float64, unit cwtypes.StandardUnit, dims []cwtypes.Dimension) cwtypes.MetricDatum {
 		return cwtypes.MetricDatum{MetricName: aws.String(name), Dimensions: dims, Timestamp: aws.Time(item.Time), Value: aws.Float64(v), Unit: unit}
 	}
 	_, err := s.CW.PutMetricData(ctx, &cloudwatch.PutMetricDataInput{
 		Namespace: aws.String(Namespace),
 		MetricData: []cwtypes.MetricDatum{
-			datum("InputTokens", float64(item.InputTokens), cwtypes.StandardUnitCount),
-			datum("OutputTokens", float64(item.OutputTokens), cwtypes.StandardUnitCount),
-			datum("CostUSD", item.CostUSD, cwtypes.StandardUnitNone),
-			datum("NearContextLimit", near, cwtypes.StandardUnitNone),
+			datum("InputTokens", float64(item.InputTokens), cwtypes.StandardUnitCount, team),
+			datum("OutputTokens", float64(item.OutputTokens), cwtypes.StandardUnitCount, team),
+			datum("CostUSD", item.CostUSD, cwtypes.StandardUnitNone, team),
+			datum("NearContextLimit", near, cwtypes.StandardUnitNone, nil),
 		},
 	})
 	return err

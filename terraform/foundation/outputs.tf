@@ -101,3 +101,20 @@ output "route53_zone_id" {
   description = "Public hosted zone deploy.sh upserts the app record into."
   value       = data.aws_route53_zone.app.zone_id
 }
+
+# ---- token usage: deploy.sh passes these to chat-api via the daily stack ----
+
+output "usage_table_name" {
+  description = "DynamoDB table chat-api writes per-query token usage to (KA_USAGE_TABLE)."
+  value       = aws_dynamodb_table.usage.name
+}
+
+output "usage_team_limits_json" {
+  description = "usage_team_limits as JSON, the shape chat-api parses from KA_TEAM_USAGE_LIMITS. One source for the alarms and the Usage tab."
+  value       = jsonencode(var.usage_team_limits)
+}
+
+output "usage_alarm_fraction" {
+  description = "Share of a limit at which alarms fire and the Usage tab turns amber (KA_USAGE_ALARM_FRACTION)."
+  value       = var.usage_alarm_fraction
+}

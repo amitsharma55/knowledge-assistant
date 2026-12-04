@@ -125,7 +125,14 @@ func TestRecordPublishesPerTeamMetrics(t *testing.T) {
 	}
 	want := map[string]float64{"InputTokens": 4000, "OutputTokens": 440, "NearContextLimit": 1}
 	for _, d := range cw.in.MetricData {
-		if len(d.Dimensions) != 1 || aws.ToString(d.Dimensions[0].Name) != "Team" || aws.ToString(d.Dimensions[0].Value) != "star" {
+		if aws.ToString(d.MetricName) == "NearContextLimit" {
+			// One account-wide alarm watches this; an alarm matches a metric's
+			// exact dimensions, so a Team dimension would hide teams that have
+			// no per-team alarm. The DynamoDB item says which team it was.
+			if len(d.Dimensions) != 0 {
+				t.Fatalf("NearContextLimit dimensions = %+v, want none", d.Dimensions)
+			}
+		} else if len(d.Dimensions) != 1 || aws.ToString(d.Dimensions[0].Name) != "Team" || aws.ToString(d.Dimensions[0].Value) != "star" {
 			t.Fatalf("%s dimensions = %+v, want only Team=star (the alarms are per team)", aws.ToString(d.MetricName), d.Dimensions)
 		}
 		if !d.Timestamp.Equal(queryTime) {
