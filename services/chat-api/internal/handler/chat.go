@@ -10,9 +10,11 @@ import (
 	"unicode/utf8"
 
 	"github.com/example/knowledge-assistant/internal/rag"
+	"github.com/example/knowledge-assistant/internal/usage"
 	"github.com/example/knowledge-assistant/services/chat-api/internal/middleware"
 	"github.com/example/knowledge-assistant/services/chat-api/internal/repo"
 	"github.com/example/knowledge-assistant/services/chat-api/internal/session"
+	"github.com/google/uuid"
 )
 
 type ChatHandler struct {
@@ -23,6 +25,15 @@ type ChatHandler struct {
 	// Trace logs the full model response once streaming completes, to close the
 	// KA_TRACE pipeline view the orchestrator opens. Verbose; off by default.
 	Trace bool
+	// Usage, when set (KA_USAGE_TABLE, AWS only), records each query's model
+	// token usage. Nil leaves no tally on the context, so every metered client
+	// is a passthrough.
+	Usage UsageRecorder
+}
+
+// UsageRecorder persists one query's usage; usagestore.Store implements it.
+type UsageRecorder interface {
+	Record(ctx context.Context, t *usage.Tally)
 }
 
 type chatReq struct {
@@ -103,8 +114,13 @@ func (h *ChatHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	events := make(chan rag.StreamEvent, 32)
 	errCh := make(chan error, 1)
+	ctx := r.Context()
+	var tally *usage.Tally
+	if h.Usage != nil {
+		ctx, tally = usage.Start(ctx, scope.Team().Slug(), uuid.NewString(), req.Message)
+	}
 	go func() {
-		errCh <- h.Orchestrator.Answer(r.Context(), req.Message, history, scope, sessRetriever, events)
+		errCh <- h.Orchestrator.Answer(ctx, req.Message, history, scope, sessRetriever, events)
 		close(events)
 	}()
 
@@ -125,7 +141,14 @@ func (h *ChatHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	if err := <-errCh; err != nil {
+	err := <-errCh
+	// Recorded even when the answer failed: tokens spent before the failure
+	// are still billed. Detached with `go` so the write never holds the
+	// response open; Record ignores the request's cancellation itself.
+	if tally != nil && len(tally.Calls()) > 0 {
+		go h.Usage.Record(ctx, tally)
+	}
+	if err != nil {
 		h.Log.Error("answer failed", "err", err, "chat", chat.ID)
 		fmt.Fprintf(w, "event: error\ndata: %q\n\n", err.Error())
 		flusher.Flush()
