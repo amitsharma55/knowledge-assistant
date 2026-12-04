@@ -157,7 +157,7 @@ func TestClaudeSendsSystemModelAndAlternatingTurns(t *testing.T) {
 func TestClaudeRecordsUsageFromMetadata(t *testing.T) {
 	prices := usage.Prices{testModel: {In: 3, Out: 15}}
 	c := &Claude{Model: testModel, Prices: prices, api: &stubStreamer{events: answerEvents()}, counter: &stubCounter{}}
-	ctx, tally := usage.Start(context.Background(), "star", "u", "q-1", "q")
+	ctx, tally := usage.Start(context.Background(), "star", "q-1", "q")
 
 	if _, err := collect(t, c, ctx, rag.Prompt{System: "sys", User: "a question"}); err != nil {
 		t.Fatal(err)
@@ -220,7 +220,7 @@ func TestClaudeCountsExactlyOnlyNearTheLimit(t *testing.T) {
 			counter := &stubCounter{tokens: tc.counted, err: tc.countErr}
 			c := &Claude{Model: testModel, ContextLimit: 1000, NearLimitFraction: 0.8,
 				api: &stubStreamer{events: answerEvents()}, counter: counter}
-			ctx, tally := usage.Start(context.Background(), "hr", "u", "q", "q")
+			ctx, tally := usage.Start(context.Background(), "hr", "q", "q")
 
 			toks, err := collect(t, c, ctx, rag.Prompt{User: tc.user})
 			if err != nil || len(toks) == 0 {

@@ -39,7 +39,7 @@ func TestConverserRecordsExactUsage(t *testing.T) {
 		Usage: &brtypes.TokenUsage{InputTokens: aws.Int32(900), OutputTokens: aws.Int32(40)},
 	}}
 	c := Converser{Next: stub, Caller: "rerank", Prices: Prices{gptoss: {In: 1, Out: 2}}}
-	ctx, tally := Start(context.Background(), "star", "u", "q", "q")
+	ctx, tally := Start(context.Background(), "star", "q", "q")
 
 	out, err := c.Converse(ctx, converseIn("question and twenty chunks"))
 	if err != nil || out != stub.out {
@@ -65,7 +65,7 @@ func TestConverserRecordsExactUsage(t *testing.T) {
 func TestConverserPassesErrorsThroughUnrecorded(t *testing.T) {
 	boom := errors.New("throttled")
 	c := Converser{Next: &stubConverser{err: boom}, Caller: "rewrite"}
-	ctx, tally := Start(context.Background(), "hr", "u", "q", "q")
+	ctx, tally := Start(context.Background(), "hr", "q", "q")
 
 	if _, err := c.Converse(ctx, converseIn("x")); err != boom {
 		t.Fatalf("err = %v, want the original error unwrapped (callers already prefix it)", err)
@@ -102,7 +102,7 @@ func TestInvokerRecordsTitanTokenCount(t *testing.T) {
 		Body: []byte(`{"embedding":[0.1,0.2],"inputTextTokenCount":12}`),
 	}}
 	inv := Invoker{Next: stub, Caller: "embed", Prices: Prices{titan: {In: 0.5}}}
-	ctx, tally := Start(context.Background(), "coupa", "u", "q", "q")
+	ctx, tally := Start(context.Background(), "coupa", "q", "q")
 
 	_, err := inv.InvokeModel(ctx, &bedrockruntime.InvokeModelInput{
 		ModelId: aws.String(titan),

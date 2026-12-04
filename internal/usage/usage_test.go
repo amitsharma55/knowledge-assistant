@@ -20,7 +20,7 @@ func TestAddWithoutTallyIsNoop(t *testing.T) {
 }
 
 func TestTallyTotalsAcrossCalls(t *testing.T) {
-	ctx, tally := Start(context.Background(), "star", "dev@example.com", "q-1", "what is the LA deadline?")
+	ctx, tally := Start(context.Background(), "star", "q-1", "what is the LA deadline?")
 	Add(ctx, Call{Caller: "rewrite", Model: "m1", InputTokens: 100, OutputTokens: 10, CostUSD: 0.001})
 	Add(ctx, Call{Caller: "answer", Model: "m2", InputTokens: 3000, OutputTokens: 400, CostUSD: 0.02})
 
@@ -43,7 +43,7 @@ func TestTallyTotalsAcrossCalls(t *testing.T) {
 }
 
 func TestMarkNearLimit(t *testing.T) {
-	ctx, tally := Start(context.Background(), "hr", "u", "q", "x")
+	ctx, tally := Start(context.Background(), "hr", "q", "x")
 	if tally.NearLimit() {
 		t.Fatal("new tally should not be near limit")
 	}
@@ -56,7 +56,7 @@ func TestMarkNearLimit(t *testing.T) {
 func TestConcurrentAdd(t *testing.T) {
 	// searchAll embeds several rewritten queries in parallel, so Add races
 	// unless the tally locks. Run with -race.
-	ctx, tally := Start(context.Background(), "coupa", "u", "q", "x")
+	ctx, tally := Start(context.Background(), "coupa", "q", "x")
 	var wg sync.WaitGroup
 	for i := 0; i < 50; i++ {
 		wg.Add(1)
@@ -72,7 +72,7 @@ func TestConcurrentAdd(t *testing.T) {
 }
 
 func TestQuestionTruncated(t *testing.T) {
-	_, tally := Start(context.Background(), "star", "u", "q", strings.Repeat("é", 300))
+	_, tally := Start(context.Background(), "star", "q", strings.Repeat("é", 300))
 	if n := len([]rune(tally.Question)); n != 200 {
 		t.Fatalf("question runes = %d, want 200", n)
 	}

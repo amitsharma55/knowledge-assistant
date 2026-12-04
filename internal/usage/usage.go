@@ -27,11 +27,12 @@ type Call struct {
 	CostUSD        float64 `json:"costUSD"`
 }
 
-// Tally is every call made while answering one query. It is safe for
+// Tally is every call made while answering one query. It holds no user id,
+// matching the query log: usage is reported per team, never per person. It is safe for
 // concurrent use: retrieval embeds several rewritten queries in parallel.
 type Tally struct {
-	Team, User, QueryID, Question string
-	Time                          time.Time
+	Team, QueryID, Question string
+	Time                    time.Time
 
 	mu        sync.Mutex
 	calls     []Call
@@ -45,11 +46,11 @@ const maxQuestion = 200
 type ctxKey struct{}
 
 // Start attaches a new tally to ctx.
-func Start(ctx context.Context, team, user, queryID, question string) (context.Context, *Tally) {
+func Start(ctx context.Context, team, queryID, question string) (context.Context, *Tally) {
 	if r := []rune(question); len(r) > maxQuestion {
 		question = string(r[:maxQuestion])
 	}
-	t := &Tally{Team: team, User: user, QueryID: queryID, Question: question, Time: time.Now().UTC()}
+	t := &Tally{Team: team, QueryID: queryID, Question: question, Time: time.Now().UTC()}
 	return context.WithValue(ctx, ctxKey{}, t), t
 }
 

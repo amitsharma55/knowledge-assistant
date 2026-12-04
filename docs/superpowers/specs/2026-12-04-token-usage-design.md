@@ -51,10 +51,10 @@ On-demand billing, TTL attribute `expiresAt`.
 | Key | Value |
 |---|---|
 | `pk` | `TEAM#<team>#<YYYY-MM>` — one partition per team-month, so a month report is a single `Query` |
-| `sk` | `<RFC3339 UTC timestamp>#<queryId>` — sorts by time; a date range is a `BETWEEN` on `sk` |
+| `sk` | `<fixed-width UTC timestamp, ns>#<queryId>` — sorts by time (RFC3339Nano trims zeros and would mis-sort); a date range is a `BETWEEN` on `sk` |
 
-Attributes: `queryId`, `team`, `user`, `question` (truncated to 200 chars; same
-privacy rules as the query log — see `2026-10-01-querylog-privacy.md`),
+Attributes: `queryId`, `team`, `question` (truncated to 200 chars; same
+privacy rules as the query log — see `2026-10-01-querylog-privacy.md`; like the query log, no user id is stored: usage is per team, never per person),
 `inputTokens`, `outputTokens`, `costUSD`, `nearLimit` (bool), and `calls`: a list
 of `{caller, model, inputTokens, outputTokens, costUSD, estimatedInput}` where
 caller ∈ `rewrite | classify | embed | rerank | answer`.
@@ -64,7 +64,7 @@ an indexer-side tally if reseed cost ever matters; it's one Titan pass per seed)
 
 ### Metrics (CloudWatch namespace `KA/Tokens`)
 
-Per query, one `PutMetricData` with dimensions `Team` and `Model`:
+Per query, one `PutMetricData` with the single dimension `Team` (the alarms are per team; per-model detail is in DynamoDB and `AWS/Bedrock`):
 `InputTokens`, `OutputTokens`, `CostUSD`, and `NearContextLimit` (0/1).
 Bedrock's own `AWS/Bedrock` metrics (`InputTokenCount`, `OutputTokenCount`,
 `InvocationThrottles` by `ModelId`) come free once Claude is on Bedrock.
