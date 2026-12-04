@@ -57,6 +57,16 @@ export async function rejectPending(id, team) {
   if (!res.ok) throw new Error('reject failed');
 }
 
+// Token usage for the Admin Usage tab. params: { from, to, groupBy, team } --
+// unset ones are left to the server's defaults (month to date, by day, the
+// selected team). { enabled: false } means metering is off (local dev).
+export async function getUsage(team, params = {}) {
+  const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v)).toString();
+  const res = await fetch(`/v1/admin/usage${qs ? `?${qs}` : ''}`, { headers: headers(team) });
+  if (!res.ok) throw new Error(await res.text());
+  return res.json();
+}
+
 // streamChat POSTs a message and yields SSE events one at a time.
 // Consumer handles { type: 'chat'|'retrieval'|'citation'|'token'|'suggestion'|'done'|'error', data }.
 // `signal` aborts the request; the caller is expected to swallow the resulting

@@ -1,10 +1,40 @@
 import { useCallback, useEffect, useState } from 'react';
-import { listPending, approvePending, rejectPending } from '../api';
+import { listPending, approvePending, rejectPending, getUsage } from '../api';
+import UsagePanel from './UsagePanel.jsx';
 
-// AdminPanel is the human review queue: documents uploaded with "Save to KB"
+// AdminPanel holds the admin views: the review queue, and token usage when
+// metering is on. Usage exists only in AWS deploys; locally the endpoint
+// answers { enabled: false } and the tab never appears. A failed check also
+// hides it rather than showing a tab that cannot load.
+export default function AdminPanel({ team }) {
+  const [tab, setTab] = useState('review');
+  const [usageOn, setUsageOn] = useState(false);
+
+  useEffect(() => {
+    if (!team) return;
+    getUsage(team).then((d) => setUsageOn(!!d?.enabled)).catch(() => setUsageOn(false));
+  }, [team]);
+
+  const tabClass = (t) =>
+    `px-3 py-1.5 text-sm border-b-2 ${tab === t ? 'border-accent-edge text-ink' : 'border-transparent text-ink-2 hover:text-ink'}`;
+
+  return (
+    <div>
+      {usageOn && (
+        <div role="tablist" className="flex gap-1 px-3 pt-2 border-b border-rule">
+          <button role="tab" aria-selected={tab === 'review'} onClick={() => setTab('review')} className={tabClass('review')}>Review</button>
+          <button role="tab" aria-selected={tab === 'usage'} onClick={() => setTab('usage')} className={tabClass('usage')}>Usage</button>
+        </div>
+      )}
+      {usageOn && tab === 'usage' ? <UsagePanel team={team} /> : <ReviewQueue team={team} />}
+    </div>
+  );
+}
+
+// ReviewQueue is the human review queue: documents uploaded with "Save to KB"
 // wait here until an admin approves them into the index or rejects them. The
 // list is team-scoped by the API, so it reflects the currently selected team.
-export default function AdminPanel({ team }) {
+function ReviewQueue({ team }) {
   const [items, setItems] = useState([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);

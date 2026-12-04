@@ -26,7 +26,7 @@ export default function TopBar({ title, onNewChat, teams, team, onTeamChange, st
         onClick={onToggleReview}
         aria-pressed={reviewOpen}
         className={`shrink-0 px-3 py-1.5 text-sm rounded-md border border-rule-2 hover:bg-surface-2 ${reviewOpen ? 'bg-surface-2 text-ink' : 'text-ink-2'}`}>
-        {reviewOpen ? 'Back to chat' : 'Review queue'}
+        {reviewOpen ? 'Back to chat' : 'Admin'}
       </button>
       <button
         onClick={onNewChat}

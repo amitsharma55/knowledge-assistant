@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { streamChat } from './api';
+import { streamChat, getUsage } from './api';
 
 // A response body that delivers the given strings as separate reads, the way
 // SSE frames arrive split across network chunks.
@@ -78,5 +78,22 @@ describe('review queue api', () => {
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe('/v1/admin/pending/abc/approve');
     expect(init.method).toBe('POST');
+  });
+});
+
+describe('getUsage', () => {
+  it('sends only the params that are set, with the team header', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ enabled: false }) });
+    vi.stubGlobal('fetch', fetchMock);
+    const out = await getUsage('star', { from: '2026-12-01', to: '', groupBy: 'month', team: 'all' });
+    expect(out).toEqual({ enabled: false });
+    const [url, opts] = fetchMock.mock.calls[0];
+    expect(url).toBe('/v1/admin/usage?from=2026-12-01&groupBy=month&team=all');
+    expect(opts.headers['X-Team']).toBe('star');
+  });
+
+  it('throws on a non-OK response', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, text: async () => 'admin access required' }));
+    await expect(getUsage('star')).rejects.toThrow('admin access required');
   });
 });
