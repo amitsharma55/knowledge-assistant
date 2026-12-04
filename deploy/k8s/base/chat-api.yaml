@@ -30,7 +30,22 @@ spec:
           image: ka/chat-api:placeholder  # overlay rewrites via images: transformer
           ports: [{ containerPort: 8080 }]
           env:
-            - { name: KA_LLM_MODE, value: anthropic }
+            # Claude answers through Bedrock (the pod's IRSA role), so usage is
+            # metered and billed in the AWS account. Rollback: set this to
+            # anthropic; KA_ANTHROPIC_SECRET_ID below is kept for that.
+            - { name: KA_LLM_MODE, value: bedrock }
+            # The us. cross-region profile; foundation's
+            # chat_api_bedrock_inference_profile_ids must list the same id.
+            # Sonnet 4.6, not 5.5: Bedrock refuses Claude 5.x models for this
+            # account ("not available for this account", 2026-12-04).
+            - { name: KA_BEDROCK_CLAUDE_MODEL, value: us.anthropic.claude-sonnet-4-6 }
+            - { name: KA_CLAUDE_CONTEXT_LIMIT, value: "1000000" }
+            # USD per 1M tokens, keyed by the model ids above, from the AWS Price
+            # List API for us-east-1 on 2026-12-04. Sonnet 4.6 on a us. profile
+            # is $3.30/$16.50 (global. would be $3/$15). A model missing here
+            # records cost 0 with one WARN; re-check when a model changes.
+            - name: KA_MODEL_PRICES
+              value: '{"us.anthropic.claude-sonnet-4-6":{"in":3.3,"out":16.5},"openai.gpt-oss-20b-1:0":{"in":0.07,"out":0.3},"amazon.titan-embed-text-v2:0":{"in":0.02,"out":0}}'
             # Admin allowlist for the /v1/admin review queue (upload-review
             # gate). Matched against the caller's user id, which auth still
             # resolves from X-Dev-User in dev mode (main.go: Auth(true)); the

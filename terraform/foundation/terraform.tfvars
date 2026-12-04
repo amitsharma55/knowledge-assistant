@@ -44,9 +44,9 @@ ingestion_bedrock_model_ids = ["amazon.titan-embed-text-v2:0"]
 lb_controller_policy_file   = "policies/aws-lb-controller-v3.5.0.json"
 
 # The Claude answer model's cross-region inference profile (KA_LLM_MODE=bedrock).
-# Empty until the Sonnet 5.5 profile id is confirmed in this account: list it
-# with `aws bedrock list-inference-profiles`, then add it here.
-chat_api_bedrock_inference_profile_ids = []
+# Must match KA_BEDROCK_CLAUDE_MODEL in deploy/k8s/base/chat-api.yaml. Confirmed
+# ACTIVE in this account (2026-12-04); it routes to us-east-1/us-east-2/us-west-2.
+chat_api_bedrock_inference_profile_ids = ["us.anthropic.claude-sonnet-4-6"]
 
 # ---- budget ----
 # Account-wide; the expected daily-environment spend is about $60/month, so
