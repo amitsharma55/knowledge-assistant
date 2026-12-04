@@ -192,7 +192,7 @@ run-api` and `make seed` both source it. The variables that matter most:
 |---|---|---|
 | `KA_LLM_MODE` | `anthropic` | Answer LLM adapter: `mock`, `anthropic`, or `bedrock`. `mock` returns canned answers with no API call. |
 | `ANTHROPIC_API_KEY` | — | Required when `KA_LLM_MODE=anthropic`. |
-| `KA_ANTHROPIC_MODEL` | `claude-sonnet-4-5-20250929` | Model used in `anthropic` mode. |
+| `KA_ANTHROPIC_MODEL` | `claude-sonnet-5-5` | Model used in `anthropic` mode. |
 | `KA_EMBED_MODE` | `ollama` | Embedding backend: `ollama`, `bedrock`, or `mock`. |
 | `KA_OLLAMA_URL` | `http://localhost:11435` | Embedding Ollama. **Must be 11435**, not 11434 — see [Two Ollamas](#two-ollamas). |
 | `KA_OPENSEARCH_URL` | `http://localhost:9200` | Vector + text index. |

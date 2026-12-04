@@ -114,7 +114,7 @@ func Load() Config {
 		PostgresDSN:       envOr("KA_POSTGRES_DSN", "postgres://ka:ka@localhost:5432/ka?sslmode=disable"),
 		LLMMode:           envOr("KA_LLM_MODE", "mock"),
 		AnthropicAPIKey:   os.Getenv("ANTHROPIC_API_KEY"),
-		AnthropicModel:    envOr("KA_ANTHROPIC_MODEL", "claude-sonnet-4-5-20250929"),
+		AnthropicModel:    envOr("KA_ANTHROPIC_MODEL", "claude-sonnet-5-5"),
 		AnthropicSecretID: os.Getenv("KA_ANTHROPIC_SECRET_ID"),
 		TopK:              envInt("KA_TOP_K", 8),
 		RerankTopN:        envInt("KA_RERANK_TOP_N", 6),
