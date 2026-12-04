@@ -191,3 +191,32 @@ func Estimate(model, text string) int {
 	}
 	return int(math.Ceil(float64(len([]rune(text))) / ratio))
 }
+
+// Limit is one team's usage limits. They drive alerts and the Usage tab's
+// limit bars; nothing is blocked when a team goes over.
+type Limit struct {
+	DailyTokens    int     `json:"daily_tokens"`
+	MonthlyCostUSD float64 `json:"monthly_cost_usd"`
+}
+
+// Limits maps a team slug to its limits. A team that is absent has no limit.
+type Limits map[string]Limit
+
+// ParseLimits reads KA_TEAM_USAGE_LIMITS, which is Terraform's
+// jsonencode(var.usage_team_limits): the single source for both the CloudWatch
+// alarms and the Usage tab. Empty means no limits.
+func ParseLimits(s string) (Limits, error) {
+	l := Limits{}
+	if strings.TrimSpace(s) == "" {
+		return l, nil
+	}
+	if err := json.Unmarshal([]byte(s), &l); err != nil {
+		return nil, fmt.Errorf("usage: KA_TEAM_USAGE_LIMITS is not valid JSON (want {\"<team>\": {\"daily_tokens\": n, \"monthly_cost_usd\": x}}): %w", err)
+	}
+	for team, lim := range l {
+		if lim.DailyTokens <= 0 || lim.MonthlyCostUSD <= 0 {
+			return nil, fmt.Errorf("usage: KA_TEAM_USAGE_LIMITS: limits for %q must be positive; set them in usage_team_limits in terraform/foundation/terraform.tfvars", team)
+		}
+	}
+	return l, nil
+}

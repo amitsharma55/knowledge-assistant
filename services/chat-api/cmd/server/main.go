@@ -44,10 +44,19 @@ func main() {
 	cfg := config.Load()
 	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 
+	// Token metering. Prices and limits always parse (bad JSON stops startup);
+	// the store, and so any metering at all, exists only with KA_USAGE_TABLE.
+	usageCfg, err := usageFromConfig(context.Background(), cfg)
+	if err != nil {
+		log.Error("token usage config invalid", "err", err)
+		os.Exit(2)
+	}
+
 	// Built from the shared constructor so this and the indexer cannot end
 	// up on different models; mismatched vectors return results that look
 	// fine and mean nothing.
 	embedOpts := embed.OptionsFromEnv()
+	embedOpts.Prices = usageCfg.Prices
 	embedder, embedDim, err := embed.New(embedOpts)
 	if err != nil {
 		log.Error("embedder config invalid", "err", err)
@@ -113,6 +122,25 @@ func main() {
 			HTTP:      &http.Client{Timeout: 120 * time.Second},
 		}
 		log.Info("using anthropic", "model", cfg.AnthropicModel)
+	case "bedrock":
+		if cfg.BedrockClaudeModel == "" {
+			log.Error("KA_LLM_MODE=bedrock but KA_BEDROCK_CLAUDE_MODEL is unset; set it to the Bedrock model or inference-profile id")
+			os.Exit(2)
+		}
+		client, err := awsx.BedrockRuntime(context.Background())
+		if err != nil {
+			log.Error("bedrock answer model", "err", err)
+			os.Exit(1)
+		}
+		llm = bedrock.NewClaude(client, bedrock.Claude{
+			Model:             cfg.BedrockClaudeModel,
+			MaxTokens:         1024,
+			ContextLimit:      cfg.ClaudeContextLimit,
+			NearLimitFraction: cfg.NearLimitFraction,
+			Prices:            usageCfg.Prices,
+			Log:               log,
+		})
+		log.Info("using bedrock claude", "model", cfg.BedrockClaudeModel)
 	default:
 		llm = bedrock.MockLLM{}
 		log.Info("using mock LLM")
@@ -159,7 +187,7 @@ func main() {
 			log.Error("bedrock reranker", "err", err)
 			os.Exit(1)
 		}
-		orch.Reranker = rerank.NewBedrock(cfg.RerankModel, client)
+		orch.Reranker = rerank.NewBedrock(cfg.RerankModel, metered("rerank", client, usageCfg, log))
 		log.Info("using reranker", "mode", "bedrock", "model", cfg.RerankModel)
 	case "", "off":
 		log.Info("reranker disabled; chunks stay in vector-search order")
@@ -183,7 +211,7 @@ func main() {
 			log.Error("bedrock rewriter", "err", err)
 			os.Exit(1)
 		}
-		orch.Rewriter = rewrite.NewBedrock(cfg.RewriteModel, 0, client)
+		orch.Rewriter = rewrite.NewBedrock(cfg.RewriteModel, 0, metered("rewrite", client, usageCfg, log))
 		log.Info("using query rewriter", "mode", "bedrock", "model", cfg.RewriteModel)
 	case "", "off":
 		log.Info("query rewriter disabled; follow-ups retrieve on their literal words")
@@ -261,7 +289,7 @@ func main() {
 				log.Error("bedrock classifier", "err", err)
 				os.Exit(1)
 			}
-			orch.Classifier = classify.NewBedrock(cfg.RewriteModel, bc)
+			orch.Classifier = classify.NewBedrock(cfg.RewriteModel, metered("classify", bc, usageCfg, log))
 			log.Info("ticket intent classifier enabled", "mode", "bedrock", "model", cfg.RewriteModel)
 		case "", "off":
 			log.Info("ticket intent classifier disabled; heuristic only")
@@ -314,9 +342,17 @@ func main() {
 
 	authed := r.With(middleware.Auth(true /* dev */), middleware.WithScope(registry, resolver))
 	authed.Method(http.MethodGet, "/v1/teams", &handler.TeamsHandler{Registry: registry})
-	authed.Method(http.MethodPost, "/v1/chat/messages", &handler.ChatHandler{
+	chatH := &handler.ChatHandler{
 		Orchestrator: orch, Sessions: sessions, Repo: repository, Log: log, Trace: cfg.Trace,
-	})
+	}
+	// Only a real store: a nil *Store in the interface would read as non-nil
+	// and start tallies with nowhere to write them.
+	if usageCfg.Store != nil {
+		usageCfg.Store.Log = log
+		chatH.Usage = usageCfg.Store
+		log.Info("token metering enabled", "table", cfg.UsageTable, "teamsWithLimits", len(usageCfg.Limits))
+	}
+	authed.Method(http.MethodPost, "/v1/chat/messages", chatH)
 	authed.Method(http.MethodPost, "/v1/uploads", &handler.UploadHandler{
 		Sessions: sessions, Detector: detector, Review: reviewStore, Log: log,
 	})

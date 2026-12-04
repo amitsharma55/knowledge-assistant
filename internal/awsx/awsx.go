@@ -9,33 +9,60 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/bedrockruntime"
+	"github.com/aws/aws-sdk-go-v2/service/cloudwatch"
+	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 )
 
-// BedrockRuntime returns a Bedrock Runtime client. The region comes from the
-// environment (AWS_REGION); calls fail fast if it is unset.
-func BedrockRuntime(ctx context.Context) (*bedrockruntime.Client, error) {
+// load reads the ambient AWS config. The region comes from the environment
+// (AWS_REGION); every client fails fast if it is unset rather than on its
+// first call.
+func load(ctx context.Context) (aws.Config, error) {
 	cfg, err := config.LoadDefaultConfig(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("awsx: load aws config: %w", err)
+		return aws.Config{}, fmt.Errorf("awsx: load aws config: %w", err)
 	}
 	if cfg.Region == "" {
-		return nil, fmt.Errorf("awsx: no AWS region; set AWS_REGION")
+		return aws.Config{}, fmt.Errorf("awsx: no AWS region; set AWS_REGION")
+	}
+	return cfg, nil
+}
+
+// BedrockRuntime returns a Bedrock Runtime client.
+func BedrockRuntime(ctx context.Context) (*bedrockruntime.Client, error) {
+	cfg, err := load(ctx)
+	if err != nil {
+		return nil, err
 	}
 	return bedrockruntime.NewFromConfig(cfg), nil
 }
 
-// S3 returns an S3 client. The region comes from the environment (AWS_REGION);
-// calls fail fast if it is unset.
+// S3 returns an S3 client.
 func S3(ctx context.Context) (*s3.Client, error) {
-	cfg, err := config.LoadDefaultConfig(ctx)
+	cfg, err := load(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("awsx: load aws config: %w", err)
-	}
-	if cfg.Region == "" {
-		return nil, fmt.Errorf("awsx: no AWS region; set AWS_REGION")
+		return nil, err
 	}
 	return s3.NewFromConfig(cfg), nil
+}
+
+// DynamoDB returns a DynamoDB client (token usage records).
+func DynamoDB(ctx context.Context) (*dynamodb.Client, error) {
+	cfg, err := load(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return dynamodb.NewFromConfig(cfg), nil
+}
+
+// CloudWatch returns a CloudWatch client (token usage metrics).
+func CloudWatch(ctx context.Context) (*cloudwatch.Client, error) {
+	cfg, err := load(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return cloudwatch.NewFromConfig(cfg), nil
 }

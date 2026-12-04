@@ -141,3 +141,36 @@ func TestCostOrWarnWarnsOncePerModel(t *testing.T) {
 		t.Fatalf("warnings for unpriced model = %d, want 1:\n%s", n, buf.String())
 	}
 }
+
+func TestParseLimits(t *testing.T) {
+	// The exact shape Terraform's jsonencode(var.usage_team_limits) emits.
+	l, err := ParseLimits(`{"coupa":{"daily_tokens":2000000,"monthly_cost_usd":150},"hr":{"daily_tokens":300000,"monthly_cost_usd":25.5}}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if l["coupa"].DailyTokens != 2000000 || l["hr"].MonthlyCostUSD != 25.5 {
+		t.Fatalf("limits = %+v", l)
+	}
+	if _, ok := l["star"]; ok {
+		t.Fatal("a team absent from the JSON must be absent from the map (shown as \"no limit\")")
+	}
+}
+
+func TestParseLimitsEmptyIsNone(t *testing.T) {
+	l, err := ParseLimits("  ")
+	if err != nil || len(l) != 0 {
+		t.Fatalf("ParseLimits(blank) = %v, %v; want empty, nil", l, err)
+	}
+}
+
+func TestParseLimitsRejectsBadInput(t *testing.T) {
+	for _, s := range []string{
+		`{not json`,
+		`{"star":{"daily_tokens":0,"monthly_cost_usd":10}}`,
+		`{"star":{"daily_tokens":10,"monthly_cost_usd":-1}}`,
+	} {
+		if _, err := ParseLimits(s); err == nil {
+			t.Errorf("ParseLimits(%q) should fail", s)
+		}
+	}
+}
