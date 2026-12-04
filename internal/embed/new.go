@@ -10,6 +10,7 @@ import (
 
 	"github.com/example/knowledge-assistant/internal/awsx"
 	"github.com/example/knowledge-assistant/internal/rag"
+	"github.com/example/knowledge-assistant/internal/usage"
 )
 
 // Defaults for the local Ollama embedder. DefaultDim must match the width
@@ -26,6 +27,9 @@ type Options struct {
 	OllamaURL string
 	Model     string
 	Dim       int
+	// Prices costs metered query embeds. Only chat-api sets it; with no
+	// usage tally on the context (the indexer, local dev) nothing is recorded.
+	Prices usage.Prices
 }
 
 // New builds the embedder and reports the vector width it produces.
@@ -55,7 +59,8 @@ func New(o Options) (rag.Embedder, int, error) {
 		if err != nil {
 			return nil, 0, fmt.Errorf("embed: %w", err)
 		}
-		return Bedrock{Model: o.Model, Dim: o.Dim, api: client}, o.Dim, nil
+		api := usage.Invoker{Next: client, Caller: "embed", Prices: o.Prices}
+		return Bedrock{Model: o.Model, Dim: o.Dim, api: api}, o.Dim, nil
 	case "mock":
 		return Mock{Dim: o.Dim}, o.Dim, nil
 	default:

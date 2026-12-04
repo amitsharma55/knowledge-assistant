@@ -3,6 +3,8 @@ package embed
 import (
 	"strings"
 	"testing"
+
+	"github.com/example/knowledge-assistant/internal/usage"
 )
 
 func TestNewOllamaMode(t *testing.T) {
@@ -96,7 +98,17 @@ func TestNewBedrock(t *testing.T) {
 	if dim != 1024 {
 		t.Fatalf("dim = %d, want 1024", dim)
 	}
-	if _, ok := e.(Bedrock); !ok {
+	b, ok := e.(Bedrock)
+	if !ok {
 		t.Fatalf("got %T, want Bedrock", e)
+	}
+	// Query embeds must reach the usage tally, so the Bedrock client is always
+	// metered; the wrapper is a passthrough for the indexer, which has no tally.
+	inv, ok := b.api.(usage.Invoker)
+	if !ok {
+		t.Fatalf("bedrock api = %T, want usage.Invoker", b.api)
+	}
+	if inv.Caller != "embed" {
+		t.Fatalf("caller = %q, want embed", inv.Caller)
 	}
 }
