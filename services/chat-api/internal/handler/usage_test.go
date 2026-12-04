@@ -1,0 +1,263 @@
+package handler
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/example/knowledge-assistant/internal/team"
+	"github.com/example/knowledge-assistant/internal/usage"
+	"github.com/example/knowledge-assistant/services/chat-api/internal/middleware"
+	"github.com/example/knowledge-assistant/services/chat-api/internal/usagestore"
+)
+
+// now is a Friday mid-month, so month-to-date and a custom range differ.
+var now = time.Date(2026, 12, 4, 15, 0, 0, 0, time.UTC)
+
+type queryCall struct {
+	team     string
+	from, to time.Time
+}
+
+type stubQuerier struct {
+	items map[string][]usagestore.Item // by team
+	calls []queryCall
+	err   error
+}
+
+func (s *stubQuerier) Query(_ context.Context, team string, from, to time.Time) ([]usagestore.Item, error) {
+	s.calls = append(s.calls, queryCall{team, from, to})
+	if s.err != nil {
+		return nil, s.err
+	}
+	var out []usagestore.Item
+	for _, it := range s.items[team] {
+		if !it.Time.Before(from) && !it.Time.After(to) {
+			out = append(out, it)
+		}
+	}
+	return out, nil
+}
+
+func item(team, id string, ts time.Time, calls ...usage.Call) usagestore.Item {
+	it := usagestore.Item{QueryID: id, Team: team, Time: ts, Calls: calls}
+	for _, c := range calls {
+		it.InputTokens += c.InputTokens
+		it.OutputTokens += c.OutputTokens
+		it.CostUSD += c.CostUSD
+	}
+	return it
+}
+
+func claude(in, out int, cost float64) usage.Call {
+	return usage.Call{Caller: "answer", Model: "claude", InputTokens: in, OutputTokens: out, CostUSD: cost}
+}
+
+func gpt(in, out int, cost float64) usage.Call {
+	return usage.Call{Caller: "rerank", Model: "gpt", InputTokens: in, OutputTokens: out, CostUSD: cost}
+}
+
+type usageResp struct {
+	Enabled bool `json:"enabled"`
+	Totals  struct {
+		Queries      int     `json:"queries"`
+		InputTokens  int     `json:"inputTokens"`
+		OutputTokens int     `json:"outputTokens"`
+		CostUSD      float64 `json:"costUSD"`
+	} `json:"totals"`
+	Limits map[string]struct {
+		DailyTokens    int     `json:"dailyTokens"`
+		TodayTokens    int     `json:"todayTokens"`
+		MonthlyCostUSD float64 `json:"monthlyCostUSD"`
+		MonthCostUSD   float64 `json:"monthCostUSD"`
+		AlarmFraction  float64 `json:"alarmFraction"`
+	} `json:"limits"`
+	Series []struct {
+		Period       string  `json:"period"`
+		Team         string  `json:"team"`
+		Model        string  `json:"model"`
+		InputTokens  int     `json:"inputTokens"`
+		OutputTokens int     `json:"outputTokens"`
+		CostUSD      float64 `json:"costUSD"`
+	} `json:"series"`
+	Queries []usagestore.Item `json:"queries"`
+}
+
+// usageReq is a star-scoped request whose user may also see coupa.
+func usageReq(t *testing.T, query string) *http.Request {
+	t.Helper()
+	reg := team.NewRegistry(team.DefaultInfos())
+	star, _ := reg.Parse("star")
+	coupa, _ := reg.Parse("coupa")
+	r := httptest.NewRequest(http.MethodGet, "/v1/admin/usage?"+query, nil)
+	ctx := middleware.ContextWithScopeForTest(r.Context(), star, "dev@example.com")
+	ctx = middleware.ContextWithAllowedForTest(ctx, []team.Team{star, coupa})
+	return r.WithContext(ctx)
+}
+
+func getUsage(t *testing.T, h *UsageHandler, query string) (int, usageResp, string) {
+	t.Helper()
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, usageReq(t, query))
+	var body usageResp
+	if rec.Code == http.StatusOK {
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+			t.Fatalf("decode: %v: %s", err, rec.Body.String())
+		}
+	}
+	return rec.Code, body, rec.Body.String()
+}
+
+func newUsageHandler(q *stubQuerier, limits usage.Limits) *UsageHandler {
+	return &UsageHandler{Store: q, Limits: limits, AlarmFraction: 0.8, Now: func() time.Time { return now }, Log: slog.Default()}
+}
+
+func TestUsageDisabledWithoutStore(t *testing.T) {
+	h := &UsageHandler{Log: slog.Default()}
+	code, body, raw := getUsage(t, h, "")
+	if code != http.StatusOK || body.Enabled || strings.TrimSpace(raw) != `{"enabled":false}` {
+		t.Fatalf("code=%d body=%s, want 200 {\"enabled\":false} so the UI hides the tab", code, raw)
+	}
+}
+
+func TestUsageDefaultsToSelectedTeamMonthToDate(t *testing.T) {
+	q := &stubQuerier{items: map[string][]usagestore.Item{
+		"star":  {item("star", "s1", now.Add(-time.Hour), claude(100, 10, 0.01))},
+		"coupa": {item("coupa", "c1", now.Add(-time.Hour), claude(999, 9, 9))},
+	}}
+	code, body, raw := getUsage(t, newUsageHandler(q, nil), "")
+	if code != http.StatusOK {
+		t.Fatalf("code = %d: %s", code, raw)
+	}
+	if body.Totals.Queries != 1 || body.Totals.InputTokens != 100 {
+		t.Fatalf("totals = %+v, want only star's query", body.Totals)
+	}
+	c := q.calls[0]
+	if c.team != "star" || !c.from.Equal(time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)) || c.to.Before(now) {
+		t.Fatalf("query = %+v, want star from 2026-12-01 through today", c)
+	}
+}
+
+func TestUsageAllMeansTheCallersAllowedTeams(t *testing.T) {
+	q := &stubQuerier{items: map[string][]usagestore.Item{
+		"star":  {item("star", "s1", now, claude(100, 10, 0.01))},
+		"coupa": {item("coupa", "c1", now, claude(200, 20, 0.02))},
+		"hr":    {item("hr", "h1", now, claude(300, 30, 0.03))},
+	}}
+	_, body, _ := getUsage(t, newUsageHandler(q, nil), "team=all")
+	if body.Totals.Queries != 2 || body.Totals.InputTokens != 300 {
+		t.Fatalf("totals = %+v, want star + coupa only (hr is not the caller's team)", body.Totals)
+	}
+}
+
+func TestUsageRejectsATeamTheCallerCannotSee(t *testing.T) {
+	code, _, _ := getUsage(t, newUsageHandler(&stubQuerier{}, nil), "team=hr")
+	if code != http.StatusForbidden {
+		t.Fatalf("code = %d, want 403", code)
+	}
+}
+
+func TestUsageSeriesByDayAndMonth(t *testing.T) {
+	d1 := time.Date(2026, 11, 30, 10, 0, 0, 0, time.UTC)
+	d2 := time.Date(2026, 12, 2, 10, 0, 0, 0, time.UTC)
+	q := &stubQuerier{items: map[string][]usagestore.Item{"star": {
+		item("star", "a", d1, claude(100, 10, 0.1), gpt(50, 5, 0.01)),
+		item("star", "b", d2, claude(200, 20, 0.2)),
+		item("star", "c", d2.Add(time.Hour), claude(300, 30, 0.3)),
+	}}}
+	h := newUsageHandler(q, nil)
+
+	_, byDay, _ := getUsage(t, h, "from=2026-11-30&to=2026-12-03&groupBy=day")
+	var got []string
+	for _, s := range byDay.Series {
+		got = append(got, s.Period+"/"+s.Model+"/"+itoaTest(s.InputTokens))
+	}
+	if strings.Join(got, ",") != "2026-11-30/claude/100,2026-11-30/gpt/50,2026-12-02/claude/500" {
+		t.Fatalf("by day = %v", got)
+	}
+
+	_, byMonth, _ := getUsage(t, h, "from=2026-11-30&to=2026-12-03&groupBy=month")
+	got = nil
+	for _, s := range byMonth.Series {
+		got = append(got, s.Period+"/"+s.Model+"/"+itoaTest(s.InputTokens))
+	}
+	if strings.Join(got, ",") != "2026-11/claude/100,2026-11/gpt/50,2026-12/claude/500" {
+		t.Fatalf("by month = %v", got)
+	}
+}
+
+func TestUsageQueriesNewestFirstCappedAt100(t *testing.T) {
+	var items []usagestore.Item
+	for i := 0; i < 130; i++ {
+		items = append(items, item("star", "q"+itoaTest(i), now.Add(-time.Duration(130-i)*time.Minute), claude(1, 1, 0)))
+	}
+	_, body, _ := getUsage(t, newUsageHandler(&stubQuerier{items: map[string][]usagestore.Item{"star": items}}, nil), "")
+	if len(body.Queries) != 100 || body.Queries[0].QueryID != "q129" {
+		t.Fatalf("queries = %d, first %q; want 100 newest first (q129)", len(body.Queries), body.Queries[0].QueryID)
+	}
+	if body.Totals.Queries != 130 {
+		t.Fatalf("totals.queries = %d, want 130: the cap is on the list, not the totals", body.Totals.Queries)
+	}
+}
+
+func TestUsageLimitsUseTodayAndMonthToDate(t *testing.T) {
+	// The range asked for is last month, but limits always describe today and
+	// this month: that is what the alarms watch.
+	yesterday := now.Add(-24 * time.Hour)
+	q := &stubQuerier{items: map[string][]usagestore.Item{"star": {
+		item("star", "y", yesterday, claude(1000, 100, 1.5)),
+		item("star", "t", now.Add(-time.Hour), claude(400, 40, 0.5)),
+		item("star", "old", time.Date(2026, 11, 15, 0, 0, 0, 0, time.UTC), claude(9, 9, 9)),
+	}}}
+	limits := usage.Limits{"star": {DailyTokens: 1000, MonthlyCostUSD: 10}}
+
+	_, body, _ := getUsage(t, newUsageHandler(q, limits), "from=2026-11-01&to=2026-11-30")
+	l, ok := body.Limits["star"]
+	if !ok {
+		t.Fatalf("limits = %+v, want star", body.Limits)
+	}
+	if l.DailyTokens != 1000 || l.TodayTokens != 440 || l.MonthlyCostUSD != 10 || l.MonthCostUSD != 2.0 || l.AlarmFraction != 0.8 {
+		t.Fatalf("star limit = %+v, want today 440 tokens, month $2.0", l)
+	}
+}
+
+func TestUsageOmitsTeamsWithoutLimits(t *testing.T) {
+	q := &stubQuerier{items: map[string][]usagestore.Item{}}
+	limits := usage.Limits{"hr": {DailyTokens: 1, MonthlyCostUSD: 1}} // hr is not in scope
+	_, body, _ := getUsage(t, newUsageHandler(q, limits), "team=all")
+	if len(body.Limits) != 0 {
+		t.Fatalf("limits = %+v, want none: star and coupa have no limit, hr is out of scope", body.Limits)
+	}
+}
+
+func TestUsageRejectsBadParams(t *testing.T) {
+	for _, qs := range []string{
+		"from=2026-13-01",
+		"to=yesterday",
+		"from=2026-12-03&to=2026-12-01",
+		"groupBy=week",
+		"from=2024-01-01&to=2026-12-01", // over a year: unbounded reads
+	} {
+		if code, _, raw := getUsage(t, newUsageHandler(&stubQuerier{}, nil), qs); code != http.StatusBadRequest {
+			t.Errorf("%s: code = %d (%s), want 400", qs, code, raw)
+		}
+	}
+}
+
+func TestUsageStoreErrorIs502(t *testing.T) {
+	code, _, _ := getUsage(t, newUsageHandler(&stubQuerier{err: errors.New("ddb down")}, nil), "")
+	if code != http.StatusBadGateway {
+		t.Fatalf("code = %d, want 502", code)
+	}
+}
+
+func itoaTest(n int) string {
+	b, _ := json.Marshal(n)
+	return string(b)
+}

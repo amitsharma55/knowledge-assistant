@@ -366,6 +366,15 @@ func main() {
 	adminAuthed.Get("/v1/admin/pending", adminH.List)
 	adminAuthed.Post("/v1/admin/pending/{id}/approve", adminH.Approve)
 	adminAuthed.Post("/v1/admin/pending/{id}/reject", adminH.Reject)
+
+	// Token usage for the Admin Usage tab. With metering off the handler answers
+	// {"enabled": false} and the UI hides the tab. Same nil-interface guard as
+	// the chat handler.
+	usageH := &handler.UsageHandler{Limits: usageCfg.Limits, AlarmFraction: cfg.UsageAlarmFraction, Log: log}
+	if usageCfg.Store != nil {
+		usageH.Store = usageCfg.Store
+	}
+	adminAuthed.Method(http.MethodGet, "/v1/admin/usage", usageH)
 	if repository != nil {
 		ch := &handler.ChatsHandler{Repo: repository, Log: log}
 		authed.Get("/v1/chats", ch.List)
