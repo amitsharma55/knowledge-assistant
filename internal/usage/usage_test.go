@@ -1,0 +1,122 @@
+package usage
+
+import (
+	"context"
+	"strings"
+	"sync"
+	"testing"
+)
+
+func TestAddWithoutTallyIsNoop(t *testing.T) {
+	// Metering off (local dev) means no tally on the context; wrappers still
+	// call Add, which must not panic or record anywhere.
+	ctx := context.Background()
+	Add(ctx, Call{Caller: "rerank", InputTokens: 10})
+	MarkNearLimit(ctx)
+	if From(ctx) != nil {
+		t.Fatal("From on a bare context should be nil")
+	}
+}
+
+func TestTallyTotalsAcrossCalls(t *testing.T) {
+	ctx, tally := Start(context.Background(), "star", "dev@example.com", "q-1", "what is the LA deadline?")
+	Add(ctx, Call{Caller: "rewrite", Model: "m1", InputTokens: 100, OutputTokens: 10, CostUSD: 0.001})
+	Add(ctx, Call{Caller: "answer", Model: "m2", InputTokens: 3000, OutputTokens: 400, CostUSD: 0.02})
+
+	if From(ctx) != tally {
+		t.Fatal("From should return the started tally")
+	}
+	in, out, cost := tally.Totals()
+	if in != 3100 || out != 410 {
+		t.Fatalf("totals = %d in / %d out, want 3100 / 410", in, out)
+	}
+	if cost < 0.0209 || cost > 0.0211 {
+		t.Fatalf("cost = %v, want 0.021", cost)
+	}
+	if got := len(tally.Calls()); got != 2 {
+		t.Fatalf("calls = %d, want 2", got)
+	}
+	if tally.Team != "star" || tally.QueryID != "q-1" {
+		t.Fatalf("tally identity = %q/%q", tally.Team, tally.QueryID)
+	}
+}
+
+func TestMarkNearLimit(t *testing.T) {
+	ctx, tally := Start(context.Background(), "hr", "u", "q", "x")
+	if tally.NearLimit() {
+		t.Fatal("new tally should not be near limit")
+	}
+	MarkNearLimit(ctx)
+	if !tally.NearLimit() {
+		t.Fatal("MarkNearLimit should set the flag")
+	}
+}
+
+func TestConcurrentAdd(t *testing.T) {
+	// searchAll embeds several rewritten queries in parallel, so Add races
+	// unless the tally locks. Run with -race.
+	ctx, tally := Start(context.Background(), "coupa", "u", "q", "x")
+	var wg sync.WaitGroup
+	for i := 0; i < 50; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			Add(ctx, Call{Caller: "embed", InputTokens: 2})
+		}()
+	}
+	wg.Wait()
+	if in, _, _ := tally.Totals(); in != 100 {
+		t.Fatalf("input total = %d, want 100", in)
+	}
+}
+
+func TestQuestionTruncated(t *testing.T) {
+	_, tally := Start(context.Background(), "star", "u", "q", strings.Repeat("é", 300))
+	if n := len([]rune(tally.Question)); n != 200 {
+		t.Fatalf("question runes = %d, want 200", n)
+	}
+}
+
+func TestParsePricesAndCost(t *testing.T) {
+	p, err := ParsePrices(`{"m1": {"in": 3, "out": 15}}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cost, ok := p.Cost("m1", 1_000_000, 100_000)
+	if !ok || cost != 4.5 {
+		t.Fatalf("cost = %v ok=%v, want 4.5 true", cost, ok)
+	}
+	if cost, ok := p.Cost("unknown", 1000, 1000); ok || cost != 0 {
+		t.Fatalf("unknown model cost = %v ok=%v, want 0 false", cost, ok)
+	}
+}
+
+func TestParsePricesEmptyIsNone(t *testing.T) {
+	p, err := ParsePrices("")
+	if err != nil || len(p) != 0 {
+		t.Fatalf("ParsePrices(\"\") = %v, %v; want empty, nil", p, err)
+	}
+}
+
+func TestParsePricesRejectsBadInput(t *testing.T) {
+	for _, s := range []string{`{not json`, `{"m1": {"in": -1, "out": 1}}`} {
+		if _, err := ParsePrices(s); err == nil {
+			t.Errorf("ParsePrices(%q) should fail", s)
+		}
+	}
+}
+
+func TestEstimateIsModelSpecific(t *testing.T) {
+	text := strings.Repeat("a", 700)
+	claude := Estimate("us.anthropic.claude-sonnet-5-5", text)
+	gptoss := Estimate("openai.gpt-oss-20b-1:0", text)
+	if claude <= gptoss {
+		t.Fatalf("claude estimate %d should exceed gpt-oss %d (fewer chars per token)", claude, gptoss)
+	}
+	if Estimate("anything", "") != 0 {
+		t.Fatal("empty text should estimate 0")
+	}
+	if Estimate("anything", "a") != 1 {
+		t.Fatal("a single char should round up to 1 token")
+	}
+}
