@@ -15,7 +15,7 @@ func roles(ms []message) string {
 }
 
 func TestMessagesAppendsThisTurnAfterHistory(t *testing.T) {
-	got := messages(rag.Prompt{
+	got := Messages(rag.Prompt{
 		History: []rag.Turn{
 			{Role: "user", Content: "what fields?"},
 			{Role: "assistant", Content: "which integration?"},
@@ -41,7 +41,7 @@ func TestMessagesDropsHistoryTheAPIWouldReject(t *testing.T) {
 		"blank turn":          {{Role: "user", Content: "  "}, {Role: "assistant", Content: "r"}},
 	} {
 		t.Run(name, func(t *testing.T) {
-			got := messages(rag.Prompt{History: hist, User: "now"})
+			got := Messages(rag.Prompt{History: hist, User: "now"})
 			want := "u"
 			if roles(got) == "" || got[len(got)-1].Role != "user" {
 				t.Fatalf("roles = %q, must end on the current user turn", roles(got))
@@ -59,7 +59,7 @@ func TestMessagesDropsHistoryTheAPIWouldReject(t *testing.T) {
 }
 
 func TestMessagesWithNoHistoryIsASingleUserTurn(t *testing.T) {
-	got := messages(rag.Prompt{User: "only"})
+	got := Messages(rag.Prompt{User: "only"})
 	if len(got) != 1 || got[0].Role != "user" || got[0].Content != "only" {
 		t.Errorf("got %+v, want one user turn", got)
 	}

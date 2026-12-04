@@ -2,6 +2,7 @@ package usage
 
 import (
 	"context"
+	"log/slog"
 	"strings"
 	"sync"
 	"testing"
@@ -118,5 +119,25 @@ func TestEstimateIsModelSpecific(t *testing.T) {
 	}
 	if Estimate("anything", "a") != 1 {
 		t.Fatal("a single char should round up to 1 token")
+	}
+}
+
+func TestCostOrWarnWarnsOncePerModel(t *testing.T) {
+	// An unpriced model would otherwise either spam the log on every call or
+	// show $0 on the dashboard with no hint that the price is missing.
+	var buf strings.Builder
+	log := slog.New(slog.NewTextHandler(&buf, nil))
+	p := Prices{"m1": {In: 1, Out: 1}}
+
+	if got := p.CostOrWarn(log, "m1", 1_000_000, 0); got != 1 {
+		t.Fatalf("priced cost = %v, want 1", got)
+	}
+	for i := 0; i < 3; i++ {
+		if got := p.CostOrWarn(log, "unpriced-model-x", 10, 10); got != 0 {
+			t.Fatalf("unpriced cost = %v, want 0", got)
+		}
+	}
+	if n := strings.Count(buf.String(), "unpriced-model-x"); n != 1 {
+		t.Fatalf("warnings for unpriced model = %d, want 1:\n%s", n, buf.String())
 	}
 }

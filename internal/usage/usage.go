@@ -9,6 +9,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"math"
 	"strings"
 	"sync"
@@ -138,6 +139,26 @@ func (p Prices) Cost(model string, in, out int) (cost float64, ok bool) {
 		return 0, false
 	}
 	return float64(in)/1e6*pr.In + float64(out)/1e6*pr.Out, true
+}
+
+// warned remembers models already reported as unpriced, process-wide: one
+// warning per model per process, not one per call.
+var warned sync.Map
+
+// CostOrWarn is Cost for callers that just record: an unpriced model costs 0
+// and logs one warning naming the model, so a missing KA_MODEL_PRICES entry is
+// visible without flooding the log.
+func (p Prices) CostOrWarn(log *slog.Logger, model string, in, out int) float64 {
+	cost, ok := p.Cost(model, in, out)
+	if !ok {
+		if _, seen := warned.LoadOrStore(model, true); !seen {
+			if log == nil {
+				log = slog.Default()
+			}
+			log.Warn("usage: no price for model; recording cost as 0 (add it to KA_MODEL_PRICES)", "model", model)
+		}
+	}
+	return cost
 }
 
 // charsPerToken is matched by substring of the model id; the first hit wins.

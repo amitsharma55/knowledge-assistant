@@ -34,27 +34,26 @@ type messagesReq struct {
 	Messages  []message `json:"messages"`
 }
 
-type message struct {
-	Role    string `json:"role"`
-	Content string `json:"content"`
-}
+// message is rag.Turn: same role/content JSON shape the Messages API takes.
+type message = rag.Turn
 
-// messages renders the prompt as the Messages API's alternating turns: the
+// Messages renders the prompt as the Messages API's alternating turns: the
 // conversation so far, then this turn's context and question.
 //
 // The API requires the sequence to start with a user turn and alternate, so a
 // history that begins with an assistant message -- or repeats a role, which a
 // failed turn can leave behind in storage -- is dropped rather than sent. A
 // rejected request would cost the answer entirely; losing a turn of context
-// only costs some of it.
-func messages(p rag.Prompt) []message {
+// only costs some of it. Bedrock's Converse API has the same rule, so the
+// Bedrock Claude client reuses this.
+func Messages(p rag.Prompt) []rag.Turn {
 	out := make([]message, 0, len(p.History)+1)
 	want := "user"
 	for _, t := range p.History {
 		if t.Role != want || strings.TrimSpace(t.Content) == "" {
 			continue
 		}
-		out = append(out, message{Role: t.Role, Content: t.Content})
+		out = append(out, t)
 		if want == "user" {
 			want = "assistant"
 		} else {
@@ -79,7 +78,7 @@ func (c *Client) Stream(ctx context.Context, prompt rag.Prompt, out chan<- rag.S
 	body, _ := json.Marshal(messagesReq{
 		Model: c.Model, MaxTokens: maxTok, Stream: true,
 		System:   prompt.System,
-		Messages: messages(prompt),
+		Messages: Messages(prompt),
 	})
 	req, _ := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
 	req.Header.Set("x-api-key", c.APIKey)
