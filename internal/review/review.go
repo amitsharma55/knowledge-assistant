@@ -100,13 +100,7 @@ func NewMemoryStore() Store { return &memoryStore{items: map[string]Item{}} }
 func (m *memoryStore) Enqueue(_ context.Context, it Item) (string, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if it.ID == "" {
-		it.ID = uuid.NewString()
-	}
-	it.Status = Pending
-	if it.CreatedAt.IsZero() {
-		it.CreatedAt = time.Now()
-	}
+	it = newItem(it)
 	m.items[it.ID] = it
 	return it.ID, nil
 }
@@ -152,6 +146,17 @@ func decide(it Item, s Status, reason string) Item {
 	it.Status, it.Reason, it.DecidedAt = s, reason, time.Now()
 	if s == Rejected {
 		it.Text = ""
+	}
+	return it
+}
+
+func newItem(it Item) Item {
+	if it.ID == "" {
+		it.ID = uuid.NewString()
+	}
+	it.Status = Pending
+	if it.CreatedAt.IsZero() {
+		it.CreatedAt = time.Now()
 	}
 	return it
 }
