@@ -100,6 +100,11 @@ spec:
               valueFrom: { configMapKeyRef: { name: ka-config, key: team_usage_limits, optional: true } }
             - name: KA_USAGE_ALARM_FRACTION
               valueFrom: { configMapKeyRef: { name: ka-config, key: usage_alarm_fraction, optional: true } }
+            # KB upload review queue (review/<team>/) and approved uploads
+            # (<team>/uploads/) live in the docs bucket the reseed Job indexes,
+            # so approvals survive the nightly teardown.
+            - name: KA_REVIEW_BUCKET
+              valueFrom: { configMapKeyRef: { name: ka-config, key: docs_bucket } }
             # In-cluster ephemeral Postgres (deploy/k8s/base/postgres.yaml).
             # Chats persist while the stack is up and die with it (emptyDir).
             - name: KA_POSTGRES_DSN

@@ -119,6 +119,28 @@ resource "aws_iam_role_policy" "chat_api" {
         Resource  = "*"
         Condition = { StringEquals = { "cloudwatch:namespace" = local.usage_metric_namespace } }
       },
+      {
+        # The KB upload review queue: one JSON object per pending upload.
+        Sid      = "ReviewQueue"
+        Effect   = "Allow"
+        Action   = ["s3:GetObject", "s3:PutObject"]
+        Resource = "${module.docs_bucket.arn}/review/*"
+      },
+      {
+        # Approved uploads go under the team prefix so the reseed indexes them.
+        # Put only: chat-api never reads or deletes the rest of the corpus.
+        Sid      = "PublishUploads"
+        Effect   = "Allow"
+        Action   = "s3:PutObject"
+        Resource = "${module.docs_bucket.arn}/*/uploads/*"
+      },
+      {
+        Sid       = "ListReviewQueue"
+        Effect    = "Allow"
+        Action    = "s3:ListBucket"
+        Resource  = module.docs_bucket.arn
+        Condition = { StringLike = { "s3:prefix" = "review/*" } }
+      },
       ], [
       # Present only when an inference profile is configured.
       for st in [{

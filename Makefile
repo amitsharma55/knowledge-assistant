@@ -1,4 +1,4 @@
-.PHONY: usage-table-local dev-up dev-down embed-pull reset-index seed seed-s3 run-api run-ingest run-ui test lint tf-check tf-backend k8s-check images build
+.PHONY: usage-table-local review-bucket-local dev-up dev-down embed-pull reset-index seed seed-s3 run-api run-ingest run-ui test lint tf-check tf-backend k8s-check images build
 
 dev-up:
 	docker compose -f deploy/docker/docker-compose.yml up -d
@@ -35,6 +35,14 @@ usage-table-local:
 	$(LOCALSTACK_AWS) dynamodb update-time-to-live --table-name ka-token-usage \
 		--time-to-live-specification Enabled=true,AttributeName=expiresAt >/dev/null && \
 	echo "created ka-token-usage in LocalStack"; }
+
+# Local durable review queue (opt-in): the KB upload queue and approved uploads
+# go to this LocalStack bucket instead of memory. Rerun after `make dev-up`.
+review-bucket-local:
+	@$(LOCALSTACK_AWS) s3api head-bucket --bucket ka-docs-local >/dev/null 2>&1 && \
+		echo "ka-docs-local already exists in LocalStack" || { \
+	$(LOCALSTACK_AWS) s3api create-bucket --bucket ka-docs-local >/dev/null && \
+	echo "created ka-docs-local in LocalStack"; }
 
 reset-index:
 	@curl -s -X DELETE "$${KA_OPENSEARCH_URL:-http://localhost:9200}/$${KA_OPENSEARCH_INDEX:-kb-chunks}" >/dev/null || true

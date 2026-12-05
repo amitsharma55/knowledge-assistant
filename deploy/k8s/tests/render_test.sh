@@ -42,6 +42,13 @@ if [ "$(jq -c . <<<"$limits" 2>/dev/null)" = '{"coupa":{"daily_tokens":2000000,"
 else
   echo "FAIL  team_usage_limits mangled: $limits"; fail=1
 fi
+# The KB review queue and approved uploads live in the docs bucket, so chat-api
+# must read the same bucket name the reseed Job indexes from.
+if grep -A4 'name: KA_REVIEW_BUCKET' <<<"$rendered" | grep -q 'key: docs_bucket'; then
+  echo "PASS  chat-api KA_REVIEW_BUCKET reads ka-config docs_bucket"
+else
+  echo "FAIL  chat-api KA_REVIEW_BUCKET not sourced from docs_bucket"; fail=1
+fi
 for key in usage_table team_usage_limits usage_alarm_fraction; do
   check "key: $key" "chat-api reads $key from ka-config"
 done

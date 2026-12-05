@@ -33,6 +33,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - The reaper LaunchAgent runs `day.sh reap` via a login shell (`bash -lc`) so it inherits AWS creds/PATH; a minimal launchd environment is why a fresh install must be verified on hardware. Keep-flags and logs live under `~/.ka/`.
 - A dev server started from a Claude session dies when the session ends unless detached (`nohup … & disown`); `/run-local` does this.
 - Team is required on every indexed doc and every request (`X-Team` header; dev identity via `X-Dev-User`) and is never inferred from content or path. Read `docs/superpowers/specs/2026-08-30-team-segregation-design.md` before changing retrieval scoping.
+- "Save to KB" uploads: pending ones live at `s3://<docs-bucket>/review/<team>/<id>.json` (`KA_REVIEW_BUCKET`), approved ones at `<team>/uploads/<id>.md`, which the reseed indexes. `seed-s3` must stay `aws s3 cp`, never `sync --delete`, or approved uploads are wiped. Approve-time PageID/body must match the reseed's (`TestS3Page_MatchesApprovedUpload`) or a same-day reseed duplicates chunks.
 - `fixtures/` is fabricated demo data. Docs are self-contained `##` sections of under ~800 words, with retrievable facts as bullets, not tables.
 
 ## Conventions

@@ -283,10 +283,54 @@ run "chat_api_invokes_only_configured_models_and_reads_its_secret" {
     ]
     error_message = "chat-api must read only the Claude key and ServiceNow password secrets."
   }
+}
+
+# chat-api keeps the KB review queue under review/ and publishes approved
+# uploads under <team>/uploads/; it must not read, overwrite or delete the
+# rest of the corpus.
+run "chat_api_s3_limited_to_review_and_uploads" {
+  command = plan
 
   assert {
-    condition     = !strcontains(aws_iam_role_policy.chat_api.policy, "s3:")
-    error_message = "chat-api must have no S3 access."
+    condition = one([
+      for st in jsondecode(aws_iam_role_policy.chat_api.policy).Statement : st if st.Sid == "ReviewQueue"
+      ]) == {
+      Sid      = "ReviewQueue"
+      Effect   = "Allow"
+      Action   = ["s3:GetObject", "s3:PutObject"]
+      Resource = "${module.docs_bucket.arn}/review/*"
+    }
+    error_message = "chat-api may only get and put objects under review/."
+  }
+
+  assert {
+    condition = one([
+      for st in jsondecode(aws_iam_role_policy.chat_api.policy).Statement : st if st.Sid == "PublishUploads"
+      ]) == {
+      Sid      = "PublishUploads"
+      Effect   = "Allow"
+      Action   = "s3:PutObject"
+      Resource = "${module.docs_bucket.arn}/*/uploads/*"
+    }
+    error_message = "chat-api may only put approved uploads under <team>/uploads/."
+  }
+
+  assert {
+    condition = one([
+      for st in jsondecode(aws_iam_role_policy.chat_api.policy).Statement : st if st.Sid == "ListReviewQueue"
+      ]) == {
+      Sid       = "ListReviewQueue"
+      Effect    = "Allow"
+      Action    = "s3:ListBucket"
+      Resource  = module.docs_bucket.arn
+      Condition = { StringLike = { "s3:prefix" = "review/*" } }
+    }
+    error_message = "chat-api may only list the review/ prefix."
+  }
+
+  assert {
+    condition     = !strcontains(aws_iam_role_policy.chat_api.policy, "s3:DeleteObject")
+    error_message = "chat-api must never delete corpus objects."
   }
 }
 
