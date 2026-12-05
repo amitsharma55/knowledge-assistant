@@ -8,7 +8,10 @@ tags = {
   Stack     = "daily"
 }
 
-kubernetes_version  = "1.31"
+# 1.37: newest EKS version, standard support to 2027-11-30 (1.31 left even
+# extended support). The daily stack is created fresh each morning, so a bump
+# needs no in-place upgrade chain; change it after a `day.sh down`.
+kubernetes_version  = "1.37"
 node_instance_types = ["t3.medium"]
 node_min_size       = 1
 node_desired_size   = 1

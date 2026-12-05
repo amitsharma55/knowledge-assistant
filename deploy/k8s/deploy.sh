@@ -10,9 +10,12 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 gen="$here/.generated"
 daily="$here/../../terraform/daily"
-# Pin to a chart version tested against the cluster's Kubernetes version; check
-# with `helm search repo eks/aws-load-balancer-controller`.
-LBC_CHART_VERSION="${LBC_CHART_VERSION:-1.8.1}"
+# Pin to a chart version that supports the cluster's Kubernetes version; check
+# with `helm search repo eks/aws-load-balancer-controller`. Chart 3.5.0 runs
+# controller v3.5.0, matching foundation's lb_controller_policy_file
+# (aws-lb-controller-v3.5.0.json): a newer chart can need a newer IAM policy
+# (v3.7.1 adds ec2:ValidateSecurityGroupQuotasForInterface), so bump both together.
+LBC_CHART_VERSION="${LBC_CHART_VERSION:-3.5.0}"
 
 outputs_json() {
   if [ -n "${DEPLOY_OUTPUTS_JSON:-}" ]; then
