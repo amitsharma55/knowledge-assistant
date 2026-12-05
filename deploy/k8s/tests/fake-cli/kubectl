@@ -1,8 +1,12 @@
 #!/usr/bin/env bash
 echo "kubectl $*" >> "${KA_TEST_LOG:-/dev/null}"
 case "$*" in
+  # The ALB controller's Helm chart runs 2 replicas; the app runs 1.
+  *aws-load-balancer-controller*readyReplicas*) echo 2 ;;
   *readyReplicas*)          echo 1 ;;
   *status.succeeded*)       echo 1 ;;
   *loadBalancer*hostname*)  echo "ka-alb.us-east-1.elb.amazonaws.com" ;;
+  # deploy.sh adds the cert when foundation has one; KA_FAKE_CERT="" is an HTTP-only stack.
+  *certificate-arn*)        echo "${KA_FAKE_CERT-arn:aws:acm:us-east-1:111111111111:certificate/fake}" ;;
   *)                        echo "" ;;
 esac

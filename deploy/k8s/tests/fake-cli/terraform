@@ -4,6 +4,7 @@
 echo "terraform $*" >> "${KA_TEST_LOG:-/dev/null}"
 case "$*" in
   *"output -raw cluster_name"*) echo "ka-daily" ;;
+  *"output -raw app_hostname"*) echo "app.example.test" ;;
   *"output -json"*)             cat "${KA_TF_OUTPUTS_JSON:-/dev/null}" ;;
   *) : ;;
 esac

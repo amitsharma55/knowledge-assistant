@@ -1,2 +1,13 @@
 #!/usr/bin/env bash
-echo 200
+# Fake ALB. With a cert it redirects HTTP (301) and serves HTTPS only for the
+# certificate's hostname, routed to this ALB; without one it serves HTTP.
+echo "curl $*" >> "${KA_TEST_LOG:-/dev/null}"
+args="$*"
+if [ -n "${KA_FAKE_CERT-x}" ]; then
+  case "$args" in
+    *"--connect-to app.example.test:443:ka-alb.us-east-1.elb.amazonaws.com:443"*"https://app.example.test/"*) echo 200 ;;
+    *) echo 301 ;;
+  esac
+else
+  case "$args" in *"http://ka-alb.us-east-1.elb.amazonaws.com/"*) echo 200 ;; *) echo 000 ;; esac
+fi
