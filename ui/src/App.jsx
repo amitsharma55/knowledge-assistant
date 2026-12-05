@@ -255,6 +255,7 @@ export default function App() {
           currentChatId={currentChatId}
           onSelect={setCurrentChatId}
           onDelete={onDelete}
+          team={team}
         />
         <main className="flex-1 flex flex-col min-w-0">
           {reviewOpen ? (

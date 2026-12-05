@@ -81,6 +81,38 @@ describe('review queue api', () => {
   });
 });
 
+describe('review queue additions', () => {
+  it('rejectPending POSTs the reason as JSON', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, text: async () => '' });
+    vi.stubGlobal('fetch', fetchMock);
+    const { rejectPending } = await import('./api');
+    await rejectPending('abc', 'coupa', 'dup');
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('/v1/admin/pending/abc/reject');
+    expect(init.method).toBe('POST');
+    expect(JSON.parse(init.body)).toEqual({ reason: 'dup' });
+    expect(init.headers['Content-Type']).toBe('application/json');
+  });
+
+  it('getPendingText returns the document text', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, text: async () => '# a.pdf\n\nbody' });
+    vi.stubGlobal('fetch', fetchMock);
+    const { getPendingText } = await import('./api');
+    expect(await getPendingText('abc', 'coupa')).toBe('# a.pdf\n\nbody');
+    expect(fetchMock.mock.calls[0][0]).toBe('/v1/admin/pending/abc/text');
+  });
+
+  it('listMyUploads GETs the caller\'s submissions for the team', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => [{ id: 'x' }] });
+    vi.stubGlobal('fetch', fetchMock);
+    const { listMyUploads } = await import('./api');
+    expect(await listMyUploads('coupa')).toEqual([{ id: 'x' }]);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('/v1/uploads/mine');
+    expect(init.headers['X-Team']).toBe('coupa');
+  });
+});
+
 describe('getUsage', () => {
   it('sends only the params that are set, with the team header', async () => {
     const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ enabled: false }) });

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { listPending, approvePending, rejectPending, getUsage } from '../api';
+import { listPending, approvePending, rejectPending, getPendingText, getUsage } from '../api';
 import UsagePanel from './UsagePanel.jsx';
 
 // AdminPanel holds the admin views: the review queue, and token usage when
@@ -46,11 +46,11 @@ function ReviewQueue({ team }) {
 
   useEffect(() => { refresh(); }, [refresh]);
 
-  async function act(id, fn) {
+  async function act(fn) {
     setBusy(true);
     setError(null);
     try {
-      await fn(id, team);
+      await fn();
       refresh();
     } catch (e) {
       setError(e.message || 'Action failed.');
@@ -71,32 +71,84 @@ function ReviewQueue({ team }) {
       ) : (
         <ul className="divide-y divide-rule">
           {items.map(it => (
-            <li key={it.id} className="flex items-center justify-between gap-2 py-2">
-              <span className="text-sm text-ink min-w-0 truncate">
-                {it.filename}
-                <span className="text-ink-3"> · {it.uploader}</span>
-                {it.findings?.length ? (
-                  <span className="text-amber-700"> · {it.findings.length} flag{it.findings.length === 1 ? '' : 's'}</span>
-                ) : null}
-              </span>
-              <span className="flex gap-2 shrink-0">
-                <button
-                  disabled={busy}
-                  onClick={() => act(it.id, approvePending)}
-                  className="text-xs px-2 py-1 rounded border border-rule-2 text-emerald-700 hover:bg-surface-2 disabled:opacity-50">
-                  Approve
-                </button>
-                <button
-                  disabled={busy}
-                  onClick={() => act(it.id, rejectPending)}
-                  className="text-xs px-2 py-1 rounded border border-rule-2 text-danger hover:bg-surface-2 disabled:opacity-50">
-                  Reject
-                </button>
-              </span>
-            </li>
+            <ReviewRow
+              key={it.id}
+              item={it}
+              team={team}
+              busy={busy}
+              onApprove={() => act(() => approvePending(it.id, team))}
+              onReject={(reason) => act(() => rejectPending(it.id, team, reason))}
+            />
           ))}
         </ul>
       )}
     </div>
+  );
+}
+
+// ReviewRow is one pending upload. Preview loads the text on first open (it can
+// be large, so the list never carries it); Reject asks for an optional reason
+// that the uploader sees under "My submissions".
+function ReviewRow({ item: it, team, busy, onApprove, onReject }) {
+  const [text, setText] = useState(null);
+  const [open, setOpen] = useState(false);
+  const [rejecting, setRejecting] = useState(false);
+  const [reason, setReason] = useState('');
+
+  function togglePreview() {
+    if (!open && text === null) {
+      getPendingText(it.id, team).then(setText).catch(() => setText('Could not load the document.'));
+    }
+    setOpen(o => !o);
+  }
+
+  const btn = 'text-xs px-2 py-1 rounded border border-rule-2 hover:bg-surface-2 disabled:opacity-50';
+  return (
+    <li className="py-2">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-sm text-ink min-w-0 truncate">
+          {it.filename}
+          <span className="text-ink-3"> · {it.uploader}</span>
+          {it.findings?.length ? (
+            <span className="text-amber-700"> · {it.findings.length} flag{it.findings.length === 1 ? '' : 's'}</span>
+          ) : null}
+        </span>
+        <span className="flex gap-2 shrink-0">
+          <button onClick={togglePreview} aria-expanded={open} className={`${btn} text-ink-2`}>
+            Preview
+          </button>
+          <button disabled={busy} onClick={onApprove} className={`${btn} text-emerald-700`}>
+            Approve
+          </button>
+          <button disabled={busy} onClick={() => setRejecting(true)} className={`${btn} text-danger`}>
+            Reject
+          </button>
+        </span>
+      </div>
+      {rejecting && (
+        <div className="flex items-center gap-2 mt-2">
+          <label className="sr-only" htmlFor={`reason-${it.id}`}>Reject reason</label>
+          <input
+            id={`reason-${it.id}`}
+            value={reason}
+            maxLength={500}
+            onChange={e => setReason(e.target.value)}
+            placeholder="Reason (optional, shown to the uploader)"
+            className="flex-1 min-w-0 text-xs px-2 py-1 rounded border border-rule-2 bg-paper text-ink"
+          />
+          <button disabled={busy} onClick={() => onReject(reason)} className={`${btn} text-danger`}>
+            Confirm reject
+          </button>
+          <button onClick={() => { setRejecting(false); setReason(''); }} className={`${btn} text-ink-2`}>
+            Cancel
+          </button>
+        </div>
+      )}
+      {open && (
+        <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap text-xs text-ink-2 bg-surface-2 rounded p-2">
+          {text ?? 'Loading…'}
+        </pre>
+      )}
+    </li>
   );
 }

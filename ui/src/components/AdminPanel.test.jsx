@@ -9,6 +9,7 @@ beforeEach(() => {
   ]);
   vi.spyOn(api, 'approvePending').mockResolvedValue();
   vi.spyOn(api, 'rejectPending').mockResolvedValue();
+  vi.spyOn(api, 'getPendingText').mockResolvedValue('# policy.pdf\n\nResend the invoice.');
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
@@ -24,5 +25,22 @@ describe('AdminPanel', () => {
     await screen.findByText(/policy\.pdf/);
     fireEvent.click(screen.getByText('Approve'));
     await waitFor(() => expect(api.approvePending).toHaveBeenCalledWith('x', 'coupa'));
+  });
+
+  it('previews an item\'s text', async () => {
+    render(<AdminPanel team="coupa" />);
+    await screen.findByText(/policy\.pdf/);
+    fireEvent.click(screen.getByText('Preview'));
+    await screen.findByText(/Resend the invoice\./);
+    expect(api.getPendingText).toHaveBeenCalledWith('x', 'coupa');
+  });
+
+  it('rejects with a reason', async () => {
+    render(<AdminPanel team="coupa" />);
+    await screen.findByText(/policy\.pdf/);
+    fireEvent.click(screen.getByText('Reject'));
+    fireEvent.change(screen.getByLabelText(/reason/i), { target: { value: 'dup' } });
+    fireEvent.click(screen.getByText('Confirm reject'));
+    await waitFor(() => expect(api.rejectPending).toHaveBeenCalledWith('x', 'coupa', 'dup'));
   });
 });

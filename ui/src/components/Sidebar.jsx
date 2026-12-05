@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { groupByDate } from '../dateGroups.js';
+import { listMyUploads } from '../api.js';
 import { TrashIcon } from '../icons.jsx';
 
-export default function Sidebar({ chats, currentChatId, onSelect, onDelete }) {
+export default function Sidebar({ chats, currentChatId, onSelect, onDelete, team }) {
   const groups = groupByDate(chats);
   // Which row is asking to confirm. Deleting a conversation is not undoable and
   // the control used to be a bare × that fired on first click.
@@ -59,6 +60,51 @@ export default function Sidebar({ chats, currentChatId, onSelect, onDelete }) {
           </ul>
         </div>
       ))}
+      <MySubmissions team={team} />
     </aside>
+  );
+}
+
+const statusClass = { pending: 'text-ink-3', approved: 'text-emerald-700', rejected: 'text-danger' };
+
+// MySubmissions shows the caller's "Save to KB" uploads and what the reviewer
+// decided, so an uploader is not left guessing. Collapsed by default and
+// fetched on expand (and team change), since most sessions never look.
+function MySubmissions({ team }) {
+  const [open, setOpen] = useState(false);
+  const [items, setItems] = useState(null);
+
+  useEffect(() => {
+    if (!open || !team) return;
+    listMyUploads(team).then(setItems).catch(() => setItems([]));
+  }, [open, team]);
+
+  return (
+    <div className="pt-3 border-t border-rule mt-3">
+      <button
+        onClick={() => setOpen(o => !o)}
+        aria-expanded={open}
+        className="w-full text-left px-3 pb-1 text-[11px] font-medium text-ink-3 hover:text-ink">
+        {open ? '▾' : '▸'} My submissions
+      </button>
+      {open && (
+        items === null ? (
+          <p className="px-3 py-1 text-xs text-ink-3">Loading…</p>
+        ) : items.length === 0 ? (
+          <p className="px-3 py-1 text-xs text-ink-3">Nothing submitted to the knowledge base.</p>
+        ) : (
+          <ul>
+            {items.map(it => (
+              <li key={it.id} className="px-3 py-1 text-xs">
+                <span className="block truncate text-ink-2">{it.filename}</span>
+                <span className={statusClass[it.status] || 'text-ink-3'}>
+                  {it.status === 'rejected' && it.reason ? `rejected: ${it.reason}` : it.status}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )
+      )}
+    </div>
   );
 }

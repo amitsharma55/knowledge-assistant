@@ -52,9 +52,28 @@ export async function approvePending(id, team) {
   if (!res.ok) throw new Error(await res.text());
 }
 
-export async function rejectPending(id, team) {
-  const res = await fetch(`/v1/admin/pending/${id}/reject`, { method: 'POST', headers: headers(team) });
-  if (!res.ok) throw new Error('reject failed');
+export async function rejectPending(id, team, reason = '') {
+  const res = await fetch(`/v1/admin/pending/${id}/reject`, {
+    method: 'POST',
+    headers: { ...headers(team), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ reason }),
+  });
+  if (!res.ok) throw new Error(await res.text());
+}
+
+// The document exactly as it would be indexed, for the reviewer to read.
+export async function getPendingText(id, team) {
+  const res = await fetch(`/v1/admin/pending/${id}/text`, { headers: headers(team) });
+  if (!res.ok) throw new Error('preview failed');
+  return res.text();
+}
+
+// The caller's own "Save to KB" submissions in the team, newest first, with
+// status and any reject reason.
+export async function listMyUploads(team) {
+  const res = await fetch('/v1/uploads/mine', { headers: headers(team) });
+  if (!res.ok) throw new Error('list submissions failed');
+  return res.json();
 }
 
 // Token usage for the Admin Usage tab. params: { from, to, groupBy, team } --
