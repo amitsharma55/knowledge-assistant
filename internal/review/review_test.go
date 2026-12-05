@@ -3,7 +3,9 @@ package review
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
+	"time"
 )
 
 func TestMemoryStore_EnqueueListGet(t *testing.T) {
@@ -16,11 +18,11 @@ func TestMemoryStore_EnqueueListGet(t *testing.T) {
 	if id == "" {
 		t.Fatal("empty id")
 	}
-	got, err := s.Get(ctx, id)
+	got, err := s.Get(ctx, "coupa", id)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Status != Pending || got.Filename != "a.pdf" {
+	if got.Status != Pending || got.Filename != "a.pdf" || got.Text != "hi" {
 		t.Fatalf("unexpected item: %+v", got)
 	}
 	list, err := s.List(ctx, "coupa")
@@ -43,26 +45,86 @@ func TestMemoryStore_ListIsTeamScoped(t *testing.T) {
 	}
 }
 
-func TestMemoryStore_SetStatusRemovesFromPendingList(t *testing.T) {
+func TestMemoryStore_ListNewestFirst(t *testing.T) {
+	s := NewMemoryStore()
+	ctx := context.Background()
+	t0 := time.Now()
+	_, _ = s.Enqueue(ctx, Item{Team: "coupa", Filename: "old.pdf", CreatedAt: t0})
+	_, _ = s.Enqueue(ctx, Item{Team: "coupa", Filename: "new.pdf", CreatedAt: t0.Add(time.Second)})
+	list, _ := s.List(ctx, "coupa")
+	if len(list) != 2 || list[0].Filename != "new.pdf" {
+		t.Fatalf("want newest first: %+v", list)
+	}
+}
+
+func TestMemoryStore_SetStatusRecordsDecision(t *testing.T) {
+	s := NewMemoryStore()
+	ctx := context.Background()
+	id, _ := s.Enqueue(ctx, Item{Team: "coupa", Filename: "a.pdf", Text: "secret"})
+	if err := s.SetStatus(ctx, "coupa", id, Rejected, "has PII"); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := s.Get(ctx, "coupa", id)
+	if got.Status != Rejected || got.Reason != "has PII" || got.DecidedAt.IsZero() {
+		t.Fatalf("decision not recorded: %+v", got)
+	}
+	if got.Text != "" {
+		t.Fatalf("rejected item must drop its text, got %q", got.Text)
+	}
+}
+
+func TestMemoryStore_SetStatusTwiceNotPending(t *testing.T) {
 	s := NewMemoryStore()
 	ctx := context.Background()
 	id, _ := s.Enqueue(ctx, Item{Team: "coupa", Filename: "a.pdf"})
-	if err := s.SetStatus(ctx, id, Approved); err != nil {
+	if err := s.SetStatus(ctx, "coupa", id, Approved, ""); err != nil {
 		t.Fatal(err)
 	}
-	list, _ := s.List(ctx, "coupa")
-	if len(list) != 0 {
-		t.Fatalf("approved item still in pending list: %+v", list)
+	if err := s.SetStatus(ctx, "coupa", id, Approved, ""); !errors.Is(err, ErrNotPending) {
+		t.Fatalf("err = %v, want ErrNotPending", err)
 	}
-	got, _ := s.Get(ctx, id)
-	if got.Status != Approved {
-		t.Fatalf("status = %q, want approved", got.Status)
+}
+
+func TestMemoryStore_GetOtherTeamNotFound(t *testing.T) {
+	s := NewMemoryStore()
+	ctx := context.Background()
+	id, _ := s.Enqueue(ctx, Item{Team: "coupa", Filename: "a.pdf"})
+	if _, err := s.Get(ctx, "star", id); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("err = %v, want ErrNotFound", err)
+	}
+	if err := s.SetStatus(ctx, "star", id, Approved, ""); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("SetStatus err = %v, want ErrNotFound", err)
 	}
 }
 
 func TestMemoryStore_SetStatusMissing(t *testing.T) {
 	s := NewMemoryStore()
-	if err := s.SetStatus(context.Background(), "nope", Approved); !errors.Is(err, ErrNotFound) {
+	if err := s.SetStatus(context.Background(), "coupa", "nope", Approved, ""); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("err = %v, want ErrNotFound", err)
+	}
+}
+
+func TestBody_PrependsTitle(t *testing.T) {
+	if got := Body(Item{Filename: "a.pdf", Text: "x"}); got != "# a.pdf\n\nx" {
+		t.Fatalf("Body = %q", got)
+	}
+}
+
+func TestBody_KeepsExistingH1(t *testing.T) {
+	if got := Body(Item{Filename: "a.pdf", Text: "# Real\n\nx"}); got != "# Real\n\nx" {
+		t.Fatalf("Body = %q", got)
+	}
+}
+
+func TestDocumentAndKey(t *testing.T) {
+	it := Item{ID: "ID", Team: "coupa", Filename: "a.pdf", Text: "x"}
+	if d := Document(it); !strings.HasPrefix(d, "---\nurl: upload://ID/a.pdf\n---\n") || !strings.HasSuffix(d, Body(it)) {
+		t.Fatalf("Document = %q", d)
+	}
+	if k := UploadKey(it); k != "coupa/uploads/ID.md" {
+		t.Fatalf("UploadKey = %q", k)
+	}
+	if p := UploadPageID("ID"); p != "uploads/ID" {
+		t.Fatalf("UploadPageID = %q", p)
 	}
 }

@@ -36,16 +36,24 @@ func (h *AdminHandler) List(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "list failed", http.StatusInternalServerError)
 		return
 	}
-	if items == nil {
-		items = []review.Item{}
+	pending := []review.Item{}
+	for _, it := range items {
+		if it.Status == review.Pending {
+			pending = append(pending, it)
+		}
 	}
+	items = pending
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(items)
 }
 
 func (h *AdminHandler) Reject(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
-	if err := h.Review.SetStatus(r.Context(), id, review.Rejected); err != nil {
+	team, ok := teamOf(w, r)
+	if !ok {
+		return
+	}
+	if err := h.Review.SetStatus(r.Context(), team, id, review.Rejected, ""); err != nil {
 		h.status404or500(w, err)
 		return
 	}
@@ -57,7 +65,11 @@ func (h *AdminHandler) Reject(w http.ResponseWriter, r *http.Request) {
 // failure leaves the item pending and retryable.
 func (h *AdminHandler) Approve(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
-	it, err := h.Review.Get(r.Context(), id)
+	team, ok := teamOf(w, r)
+	if !ok {
+		return
+	}
+	it, err := h.Review.Get(r.Context(), team, id)
 	if err != nil {
 		h.status404or500(w, err)
 		return
@@ -81,7 +93,7 @@ func (h *AdminHandler) Approve(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "index failed: "+err.Error(), http.StatusBadGateway)
 		return
 	}
-	if err := h.Review.SetStatus(r.Context(), id, review.Approved); err != nil {
+	if err := h.Review.SetStatus(r.Context(), team, id, review.Approved, ""); err != nil {
 		http.Error(w, "status update failed", http.StatusInternalServerError)
 		return
 	}
@@ -95,4 +107,13 @@ func (h *AdminHandler) status404or500(w http.ResponseWriter, err error) {
 		return
 	}
 	http.Error(w, "internal error", http.StatusInternalServerError)
+}
+
+func teamOf(w http.ResponseWriter, r *http.Request) (string, bool) {
+	scope, ok := middleware.ScopeFromContext(r.Context())
+	if !ok {
+		http.Error(w, "no team scope", http.StatusForbidden)
+		return "", false
+	}
+	return scope.Team().Slug(), true
 }

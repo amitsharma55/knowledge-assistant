@@ -59,7 +59,7 @@ func TestAdmin_Reject(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("reject code = %d", rec.Code)
 	}
-	got, _ := store.Get(context.Background(), id)
+	got, _ := store.Get(context.Background(), "coupa", id)
 	if got.Status != review.Rejected {
 		t.Fatalf("status = %q, want rejected", got.Status)
 	}
@@ -85,7 +85,7 @@ func TestAdmin_Approve_NoIndexer(t *testing.T) {
 		t.Fatalf("code = %d, want 503", rec.Code)
 	}
 	// item must stay pending so it can be approved once indexing is available
-	got, _ := store.Get(context.Background(), id)
+	got, _ := store.Get(context.Background(), "coupa", id)
 	if got.Status != review.Pending {
 		t.Fatalf("status = %q, want still pending", got.Status)
 	}

@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/example/knowledge-assistant/internal/review"
 	"github.com/example/knowledge-assistant/services/ingestion/internal/s3src"
 )
 
@@ -20,6 +21,28 @@ func TestDocIDScopedByTeam(t *testing.T) {
 	id2 := docID("star", "page-1", "Intro", "shared boilerplate text")
 	if id1 == id2 {
 		t.Fatalf("docID collided for two different teams with identical content: %q", id1)
+	}
+}
+
+// TestS3Page_MatchesApprovedUpload pins the contract that lets an approved
+// upload survive the reseed without duplicating: chat-api indexes it at
+// approval under UploadPageID with Body, and the reseed reads UploadKey back
+// from S3. If the PageID, body or title drift, the two produce different
+// chunk doc ids and a same-day reseed serves the document twice.
+func TestS3Page_MatchesApprovedUpload(t *testing.T) {
+	it := review.Item{ID: "ID", Team: "coupa", Filename: "a.pdf", Text: "body"}
+	p := s3Page("bkt", "coupa/", s3src.Doc{Key: review.UploadKey(it), Text: review.Document(it)})
+	if p.ID != review.UploadPageID("ID") {
+		t.Fatalf("PageID = %q, want %q", p.ID, review.UploadPageID("ID"))
+	}
+	if p.Markdown != review.Body(it) {
+		t.Fatalf("Markdown = %q, want %q", p.Markdown, review.Body(it))
+	}
+	if p.Title != "a.pdf" {
+		t.Fatalf("Title = %q, want a.pdf", p.Title)
+	}
+	if p.WebURL != "upload://ID/a.pdf" {
+		t.Fatalf("WebURL = %q", p.WebURL)
 	}
 }
 

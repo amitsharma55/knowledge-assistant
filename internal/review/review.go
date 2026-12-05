@@ -8,6 +8,8 @@ package review
 import (
 	"context"
 	"errors"
+	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -23,7 +25,10 @@ const (
 	Rejected Status = "rejected"
 )
 
-var ErrNotFound = errors.New("review: item not found")
+var (
+	ErrNotFound   = errors.New("review: item not found")
+	ErrNotPending = errors.New("review: item already decided")
+)
 
 type Item struct {
 	ID        string        `json:"id"`
@@ -35,13 +40,54 @@ type Item struct {
 	Status    Status        `json:"status"`
 	Bytes     int           `json:"bytes"`
 	CreatedAt time.Time     `json:"createdAt"`
+	Reason    string        `json:"reason,omitempty"`
+	DecidedAt time.Time     `json:"decidedAt,omitempty"`
 }
 
+// Store methods take the caller's team so an id from another team reads as
+// ErrNotFound: an admin can never approve or preview another team's upload by
+// guessing or copying its id.
 type Store interface {
 	Enqueue(ctx context.Context, it Item) (string, error)
-	List(ctx context.Context, team string) ([]Item, error) // pending only, team-scoped
-	Get(ctx context.Context, id string) (Item, error)
-	SetStatus(ctx context.Context, id string, s Status) error
+	// List returns every item of the team, any status, newest first: admins
+	// filter to pending, uploaders to their own.
+	List(ctx context.Context, team string) ([]Item, error)
+	Get(ctx context.Context, team, id string) (Item, error)
+	// SetStatus records a decision once; a decided item returns ErrNotPending.
+	// Rejected drops the text so a document refused for its content is not
+	// kept around.
+	SetStatus(ctx context.Context, team, id string, s Status, reason string) error
+}
+
+// UploadPageID is the PageID an approved upload is indexed under. It equals
+// what the reseed indexer derives from UploadKey (key minus "<team>/" and
+// ".md"), so a same-day reseed overwrites the approve-time chunks instead of
+// duplicating them: chunk doc ids hash team, page id, section and text.
+func UploadPageID(id string) string { return "uploads/" + id }
+
+// UploadKey is where an approved upload lives in the docs bucket. It sits
+// under the team prefix, which the reseed Job indexes, so approval outlives
+// the disposable index.
+func UploadKey(it Item) string { return it.Team + "/uploads/" + it.ID + ".md" }
+
+// Body is the markdown that gets indexed. Extracted text rarely has an H1, and
+// without one the reseed would title the doc "uploads/<uuid>"; the filename
+// H1 gives the same title at approve time and at reseed.
+func Body(it Item) string {
+	if strings.HasPrefix(it.Text, "# ") {
+		return it.Text
+	}
+	return "# " + it.Filename + "\n\n" + it.Text
+}
+
+// Document is the S3 object for an approved upload: front matter carries the
+// upload:// citation URL the approve-time index used, then the Body.
+func Document(it Item) string {
+	return "---\nurl: upload://" + it.ID + "/" + it.Filename + "\n---\n" + Body(it)
+}
+
+func sortNewestFirst(items []Item) {
+	sort.Slice(items, func(i, j int) bool { return items[i].CreatedAt.After(items[j].CreatedAt) })
 }
 
 type memoryStore struct {
@@ -70,31 +116,42 @@ func (m *memoryStore) List(_ context.Context, team string) ([]Item, error) {
 	defer m.mu.Unlock()
 	var out []Item
 	for _, it := range m.items {
-		if it.Team == team && it.Status == Pending {
+		if it.Team == team {
 			out = append(out, it)
 		}
 	}
+	sortNewestFirst(out)
 	return out, nil
 }
 
-func (m *memoryStore) Get(_ context.Context, id string) (Item, error) {
+func (m *memoryStore) Get(_ context.Context, team, id string) (Item, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	it, ok := m.items[id]
-	if !ok {
+	if !ok || it.Team != team {
 		return Item{}, ErrNotFound
 	}
 	return it, nil
 }
 
-func (m *memoryStore) SetStatus(_ context.Context, id string, s Status) error {
+func (m *memoryStore) SetStatus(_ context.Context, team, id string, s Status, reason string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	it, ok := m.items[id]
-	if !ok {
+	if !ok || it.Team != team {
 		return ErrNotFound
 	}
-	it.Status = s
-	m.items[id] = it
+	if it.Status != Pending {
+		return ErrNotPending
+	}
+	m.items[id] = decide(it, s, reason)
 	return nil
+}
+
+func decide(it Item, s Status, reason string) Item {
+	it.Status, it.Reason, it.DecidedAt = s, reason, time.Now()
+	if s == Rejected {
+		it.Text = ""
+	}
+	return it
 }
