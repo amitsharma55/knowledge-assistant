@@ -317,20 +317,35 @@ run "chat_api_s3_limited_to_review_and_uploads" {
 
   assert {
     condition = one([
-      for st in jsondecode(aws_iam_role_policy.chat_api.policy).Statement : st if st.Sid == "ListReviewQueue"
+      for st in jsondecode(aws_iam_role_policy.chat_api.policy).Statement : st if st.Sid == "ListDocsBucket"
       ]) == {
-      Sid       = "ListReviewQueue"
-      Effect    = "Allow"
-      Action    = "s3:ListBucket"
-      Resource  = module.docs_bucket.arn
-      Condition = { StringLike = { "s3:prefix" = "review/*" } }
+      Sid      = "ListDocsBucket"
+      Effect   = "Allow"
+      Action   = "s3:ListBucket"
+      Resource = module.docs_bucket.arn
     }
-    error_message = "chat-api may only list the review/ prefix."
+    # Unconditional on purpose: S3 answers a GetObject on a missing key with
+    # 404 only when the caller may ListBucket, and GetObject carries no
+    # s3:prefix, so a prefix-conditioned grant turned every unknown or
+    # other-team review id into a 403 (a 500 from chat-api, not a 404).
+    error_message = "chat-api needs unconditional ListBucket so missing review keys are 404, not 403."
   }
 
   assert {
-    condition     = !strcontains(aws_iam_role_policy.chat_api.policy, "s3:DeleteObject")
-    error_message = "chat-api must never delete corpus objects."
+    condition = one([
+      for st in jsondecode(aws_iam_role_policy.chat_api.policy).Statement : st if st.Sid == "UnpublishUploads"
+      ]) == {
+      Sid      = "UnpublishUploads"
+      Effect   = "Allow"
+      Action   = "s3:DeleteObject"
+      Resource = "${module.docs_bucket.arn}/*/uploads/*"
+    }
+    error_message = "chat-api may delete only approved uploads it published (to undo a failed approve)."
+  }
+
+  assert {
+    condition     = length([for st in jsondecode(aws_iam_role_policy.chat_api.policy).Statement : st if contains(flatten([st.Action]), "s3:DeleteObject")]) == 1
+    error_message = "s3:DeleteObject must appear only in UnpublishUploads."
   }
 }
 

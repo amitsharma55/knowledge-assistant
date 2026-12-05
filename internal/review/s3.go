@@ -18,6 +18,7 @@ type S3API interface {
 	PutObject(ctx context.Context, in *s3.PutObjectInput, opts ...func(*s3.Options)) (*s3.PutObjectOutput, error)
 	GetObject(ctx context.Context, in *s3.GetObjectInput, opts ...func(*s3.Options)) (*s3.GetObjectOutput, error)
 	ListObjectsV2(ctx context.Context, in *s3.ListObjectsV2Input, opts ...func(*s3.Options)) (*s3.ListObjectsV2Output, error)
+	DeleteObject(ctx context.Context, in *s3.DeleteObjectInput, opts ...func(*s3.Options)) (*s3.DeleteObjectOutput, error)
 }
 
 // S3Store keeps one JSON object per item at review/<team>/<id>.json in the
@@ -100,6 +101,17 @@ func (s *S3Store) Publish(ctx context.Context, it Item) error {
 	})
 	if err != nil {
 		return fmt.Errorf("review: publish %s/%s: %w", s.bucket, UploadKey(it), err)
+	}
+	return nil
+}
+
+// Unpublish removes an approved upload whose approval did not stick, so the
+// reseed does not resurrect a document that ends up rejected.
+func (s *S3Store) Unpublish(ctx context.Context, it Item) error {
+	if _, err := s.api.DeleteObject(ctx, &s3.DeleteObjectInput{
+		Bucket: aws.String(s.bucket), Key: aws.String(UploadKey(it)),
+	}); err != nil {
+		return fmt.Errorf("review: unpublish %s/%s: %w", s.bucket, UploadKey(it), err)
 	}
 	return nil
 }

@@ -27,7 +27,10 @@ type AdminHandler struct {
 	// Publish writes an approved upload to durable storage so the reseed keeps
 	// it. Nil with the in-memory queue: approval then lasts until the next reseed.
 	Publish func(ctx context.Context, it review.Item) error
-	Log     *slog.Logger
+	// Unpublish undoes Publish when the approval then fails to record (a
+	// write error, or another admin rejecting at the same moment).
+	Unpublish func(ctx context.Context, it review.Item) error
+	Log       *slog.Logger
 }
 
 const maxReasonLen = 500
@@ -143,6 +146,14 @@ func (h *AdminHandler) Approve(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if err := h.Review.SetStatus(r.Context(), team, id, review.Approved, ""); err != nil {
+		// The document is published but not approved. Left there, a later
+		// reject would still be re-indexed by every reseed, so take it back;
+		// the stray chunks in the live index go at the next reseed.
+		if h.Publish != nil && h.Unpublish != nil {
+			if uerr := h.Unpublish(r.Context(), it); uerr != nil {
+				h.Log.Error("review unpublish failed; delete the object by hand", "key", review.UploadKey(it), "err", uerr)
+			}
+		}
 		h.status404or500(w, err)
 		return
 	}

@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"github.com/example/knowledge-assistant/internal/pii"
 	"github.com/google/uuid"
@@ -150,7 +151,17 @@ func decide(it Item, s Status, reason string) Item {
 	return it
 }
 
+// newItem fills defaults and cleans the filename. The filename is written into
+// the published document's front matter and H1, so a control character from a
+// crafted multipart header could inject front-matter keys (a forged citation
+// url) that the reviewer's preview never shows.
 func newItem(it Item) Item {
+	it.Filename = strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return -1
+		}
+		return r
+	}, it.Filename)
 	if it.ID == "" {
 		it.ID = uuid.NewString()
 	}

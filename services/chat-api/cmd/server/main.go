@@ -314,7 +314,7 @@ func main() {
 	sessions := session.NewStore(embedder, 30*time.Minute)
 	detector := pii.NewRegexDetector()
 	var reviewStore review.Store
-	var publish func(context.Context, review.Item) error
+	var publish, unpublish func(context.Context, review.Item) error
 	if cfg.ReviewBucket != "" {
 		s3c, err := awsx.S3(context.Background())
 		if err != nil {
@@ -322,7 +322,7 @@ func main() {
 			os.Exit(1)
 		}
 		s3Store := review.NewS3Store(s3c, cfg.ReviewBucket)
-		reviewStore, publish = s3Store, s3Store.Publish
+		reviewStore, publish, unpublish = s3Store, s3Store.Publish, s3Store.Unpublish
 		log.Info("review queue: s3", "bucket", cfg.ReviewBucket)
 	} else {
 		reviewStore = review.NewMemoryStore()
@@ -379,7 +379,7 @@ func main() {
 	// Admin review queue: uploads land here (not the index) and only an admin's
 	// approval promotes them. Gated by the KA_ADMIN_USERS allowlist.
 	adminH := &handler.AdminHandler{
-		Review: reviewStore, Indexer: uploadIndexer, Embedder: embedder, Publish: publish, Log: log,
+		Review: reviewStore, Indexer: uploadIndexer, Embedder: embedder, Publish: publish, Unpublish: unpublish, Log: log,
 	}
 	adminAuthed := authed.With(middleware.RequireAdmin(cfg.AdminUsers))
 	adminAuthed.Get("/v1/admin/pending", adminH.List)

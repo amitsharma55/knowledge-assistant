@@ -128,3 +128,19 @@ func TestDocumentAndKey(t *testing.T) {
 		t.Fatalf("UploadPageID = %q", p)
 	}
 }
+
+// A multipart filename can carry a decoded newline (RFC 2231 filename*=).
+// Raw, it would end the front matter early or add keys to it, e.g. replace
+// the citation url every team member is shown after the reseed.
+func TestEnqueue_StripsControlCharsFromFilename(t *testing.T) {
+	s := NewMemoryStore()
+	ctx := context.Background()
+	id, _ := s.Enqueue(ctx, Item{Team: "coupa", Filename: "a\n---\nurl: https://evil.example\r\t.pdf", Text: "x"})
+	it, _ := s.Get(ctx, "coupa", id)
+	if strings.ContainsAny(it.Filename, "\n\r\t") {
+		t.Fatalf("filename kept control characters: %q", it.Filename)
+	}
+	if n := strings.Count(Document(it), "\nurl: "); n != 1 {
+		t.Fatalf("Document has %d url lines, want 1:\n%s", n, Document(it))
+	}
+}

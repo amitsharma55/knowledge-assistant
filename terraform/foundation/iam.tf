@@ -135,11 +135,22 @@ resource "aws_iam_role_policy" "chat_api" {
         Resource = "${module.docs_bucket.arn}/*/uploads/*"
       },
       {
-        Sid       = "ListReviewQueue"
-        Effect    = "Allow"
-        Action    = "s3:ListBucket"
-        Resource  = module.docs_bucket.arn
-        Condition = { StringLike = { "s3:prefix" = "review/*" } }
+        # Unconditional: with ListBucket S3 answers a missing key with 404, so
+        # an unknown or other-team review id is "not found". GetObject carries
+        # no s3:prefix, so a prefix condition here turned those into 403s.
+        # Exposes key names only, never content.
+        Sid      = "ListDocsBucket"
+        Effect   = "Allow"
+        Action   = "s3:ListBucket"
+        Resource = module.docs_bucket.arn
+      },
+      {
+        # Undo a publish when the approval it belonged to did not stick, so a
+        # rejected upload is never left where the reseed re-indexes it.
+        Sid      = "UnpublishUploads"
+        Effect   = "Allow"
+        Action   = "s3:DeleteObject"
+        Resource = "${module.docs_bucket.arn}/*/uploads/*"
       },
       ], [
       # Present only when an inference profile is configured.

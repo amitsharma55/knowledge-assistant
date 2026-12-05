@@ -264,3 +264,43 @@ func TestAdmin_Text_OtherTeam404(t *testing.T) {
 		t.Fatalf("code = %d, want 404", rec.Code)
 	}
 }
+
+// failingStatusStore lets Get succeed but fails the final SetStatus, as a
+// transient S3 write error or a concurrent reject would.
+type failingStatusStore struct {
+	review.Store
+	err error
+}
+
+func (s failingStatusStore) SetStatus(context.Context, string, string, review.Status, string) error {
+	return s.err
+}
+
+func TestAdmin_Approve_UnpublishesWhenStatusFails(t *testing.T) {
+	for name, tc := range map[string]struct {
+		err  error
+		code int
+	}{
+		"transient write error": {errors.New("s3 put failed"), http.StatusInternalServerError},
+		"rejected concurrently": {review.ErrNotPending, http.StatusConflict},
+	} {
+		t.Run(name, func(t *testing.T) {
+			mem := review.NewMemoryStore()
+			id, _ := mem.Enqueue(context.Background(), review.Item{Team: "coupa", Filename: "a.pdf", Text: "x"})
+			var events []string
+			h := &AdminHandler{
+				Review: failingStatusStore{mem, tc.err}, Indexer: bulkServer(t, &events), Embedder: stubEmbedder{}, Log: slog.Default(),
+				Publish:   func(_ context.Context, it review.Item) error { events = append(events, "publish:"+it.ID); return nil },
+				Unpublish: func(_ context.Context, it review.Item) error { events = append(events, "unpublish:"+it.ID); return nil },
+			}
+			rec := httptest.NewRecorder()
+			h.Approve(rec, adminReq(t, http.MethodPost, id))
+			if rec.Code != tc.code {
+				t.Fatalf("code = %d, want %d", rec.Code, tc.code)
+			}
+			if len(events) != 3 || events[2] != "unpublish:"+id {
+				t.Fatalf("published object must be removed when the approval did not stick; events %q", events)
+			}
+		})
+	}
+}

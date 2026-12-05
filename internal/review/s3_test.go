@@ -47,6 +47,13 @@ func (s *stubS3) GetObject(_ context.Context, in *s3.GetObjectInput, _ ...func(*
 	return &s3.GetObjectOutput{Body: io.NopCloser(bytes.NewReader(b))}, nil
 }
 
+func (s *stubS3) DeleteObject(_ context.Context, in *s3.DeleteObjectInput, _ ...func(*s3.Options)) (*s3.DeleteObjectOutput, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.objects, aws.ToString(in.Key))
+	return &s3.DeleteObjectOutput{}, nil
+}
+
 func (s *stubS3) ListObjectsV2(_ context.Context, in *s3.ListObjectsV2Input, _ ...func(*s3.Options)) (*s3.ListObjectsV2Output, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -161,5 +168,18 @@ func TestS3Store_PublishWritesUploadDoc(t *testing.T) {
 	}
 	if got := string(stub.objects["coupa/uploads/ID.md"]); got != Document(it) {
 		t.Fatalf("published = %q, want %q", got, Document(it))
+	}
+}
+
+func TestS3Store_UnpublishDeletesUploadDoc(t *testing.T) {
+	stub := newStubS3()
+	s := NewS3Store(stub, "bkt")
+	it := Item{ID: "ID", Team: "coupa", Filename: "a.pdf", Text: "body"}
+	_ = s.Publish(context.Background(), it)
+	if err := s.Unpublish(context.Background(), it); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := stub.objects["coupa/uploads/ID.md"]; ok {
+		t.Fatal("upload doc still present after Unpublish")
 	}
 }
