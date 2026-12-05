@@ -141,3 +141,43 @@ func (h *UploadHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(resp)
 }
+
+const mineLimit = 20
+
+// mineItem is what an uploader sees about their own submissions: status and
+// the reviewer's reason, never the text or PII findings.
+type mineItem struct {
+	ID        string        `json:"id"`
+	Filename  string        `json:"filename"`
+	Status    review.Status `json:"status"`
+	Reason    string        `json:"reason,omitempty"`
+	CreatedAt time.Time     `json:"createdAt"`
+	DecidedAt time.Time     `json:"decidedAt,omitzero"`
+}
+
+// Mine lists the caller's own KB submissions in the current team, newest first.
+func (h *UploadHandler) Mine(w http.ResponseWriter, r *http.Request) {
+	scope, ok := middleware.ScopeFromContext(r.Context())
+	if !ok {
+		http.Error(w, "no team scope", http.StatusForbidden)
+		return
+	}
+	uid := middleware.UserFromContext(r.Context())
+	items, err := h.Review.List(r.Context(), scope.Team().Slug())
+	if err != nil {
+		http.Error(w, "list failed", http.StatusInternalServerError)
+		return
+	}
+	out := []mineItem{}
+	for _, it := range items {
+		if it.Uploader != uid {
+			continue
+		}
+		out = append(out, mineItem{it.ID, it.Filename, it.Status, it.Reason, it.CreatedAt, it.DecidedAt})
+		if len(out) == mineLimit {
+			break
+		}
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(out)
+}

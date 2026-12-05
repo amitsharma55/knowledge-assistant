@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/example/knowledge-assistant/internal/pii"
 	"github.com/example/knowledge-assistant/internal/review"
@@ -72,5 +73,39 @@ func TestUpload_Persist_SensitiveBlocks(t *testing.T) {
 	}
 	if list, _ := store.List(context.Background(), "coupa"); len(list) != 0 {
 		t.Fatalf("sensitive doc must not be enqueued, got %d", len(list))
+	}
+}
+
+func TestUpload_Mine_FiltersByUploader(t *testing.T) {
+	store := review.NewMemoryStore()
+	ctx := context.Background()
+	t0 := time.Now()
+	mine1, _ := store.Enqueue(ctx, review.Item{Team: "coupa", Uploader: "dev@example.com", Filename: "old.pdf", Text: "secret", CreatedAt: t0})
+	mine2, _ := store.Enqueue(ctx, review.Item{Team: "coupa", Uploader: "dev@example.com", Filename: "new.pdf", CreatedAt: t0.Add(time.Second)})
+	_, _ = store.Enqueue(ctx, review.Item{Team: "coupa", Uploader: "other@example.com", Filename: "theirs.pdf"})
+	_ = store.SetStatus(ctx, "coupa", mine1, review.Rejected, "dup")
+
+	reg := team.NewRegistry(team.DefaultInfos())
+	coupa, _ := reg.Parse("coupa")
+	req := httptest.NewRequest(http.MethodGet, "/v1/uploads/mine", nil)
+	req = req.WithContext(middleware.ContextWithScopeForTest(req.Context(), coupa, "dev@example.com"))
+	rec := httptest.NewRecorder()
+	(&UploadHandler{Review: store, Log: slog.Default()}).Mine(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("code = %d", rec.Code)
+	}
+	var got []map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || got[0]["id"] != mine2 || got[1]["id"] != mine1 {
+		t.Fatalf("want my two items newest first, got %v", got)
+	}
+	if got[1]["status"] != "rejected" || got[1]["reason"] != "dup" || got[1]["filename"] != "old.pdf" {
+		t.Fatalf("rejected item = %v", got[1])
+	}
+	if _, leaked := got[0]["uploader"]; leaked {
+		t.Fatalf("response carries fields beyond the documented shape: %v", got[0])
 	}
 }

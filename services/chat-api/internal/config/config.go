@@ -87,6 +87,10 @@ type Config struct {
 	// dev@example.com to make the default dev user the reviewer. Prod replaces
 	// this with a group claim check.
 	AdminUsers []string
+	// ReviewBucket, when set, keeps the KB upload review queue in this S3
+	// bucket (review/<team>/) and publishes approved uploads under
+	// <team>/uploads/ for the reseed. Empty keeps the queue in memory.
+	ReviewBucket string
 	// UsageTable, when set, turns on token metering: each query's model usage
 	// is written to this DynamoDB table and published to CloudWatch. Only the
 	// AWS deploy sets it, so local dev needs no AWS and records nothing.
@@ -163,6 +167,7 @@ func Load() Config {
 		RelevanceFloor: envFloat("KA_RELEVANCE_FLOOR", 0.81),
 		QueryLogBucket: os.Getenv("KA_QUERYLOG_BUCKET"),
 		AdminUsers:     envList("KA_ADMIN_USERS"),
+		ReviewBucket:   os.Getenv("KA_REVIEW_BUCKET"),
 
 		UsageTable:         os.Getenv("KA_USAGE_TABLE"),
 		UsageRetentionDays: envInt("KA_USAGE_RETENTION_DAYS", 400),

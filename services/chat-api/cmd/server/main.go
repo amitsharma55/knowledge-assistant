@@ -313,7 +313,21 @@ func main() {
 
 	sessions := session.NewStore(embedder, 30*time.Minute)
 	detector := pii.NewRegexDetector()
-	reviewStore := review.NewMemoryStore()
+	var reviewStore review.Store
+	var publish func(context.Context, review.Item) error
+	if cfg.ReviewBucket != "" {
+		s3c, err := awsx.S3(context.Background())
+		if err != nil {
+			log.Error("review: S3 client failed; set AWS_REGION and credentials, or unset KA_REVIEW_BUCKET", "err", err)
+			os.Exit(1)
+		}
+		s3Store := review.NewS3Store(s3c, cfg.ReviewBucket)
+		reviewStore, publish = s3Store, s3Store.Publish
+		log.Info("review queue: s3", "bucket", cfg.ReviewBucket)
+	} else {
+		reviewStore = review.NewMemoryStore()
+		log.Warn("review queue in memory; pending uploads are lost on restart and approved uploads on reseed; set KA_REVIEW_BUCKET")
+	}
 
 	var uploadIndexer *index.Indexer
 	if cfg.FixturesDir == "" { // real OpenSearch mode
@@ -356,17 +370,20 @@ func main() {
 		log.Info("token metering enabled", "table", cfg.UsageTable, "teamsWithLimits", len(usageCfg.Limits))
 	}
 	authed.Method(http.MethodPost, "/v1/chat/messages", chatH)
-	authed.Method(http.MethodPost, "/v1/uploads", &handler.UploadHandler{
+	uploadH := &handler.UploadHandler{
 		Sessions: sessions, Detector: detector, Review: reviewStore, Log: log,
-	})
+	}
+	authed.Method(http.MethodPost, "/v1/uploads", uploadH)
+	authed.Get("/v1/uploads/mine", uploadH.Mine)
 
 	// Admin review queue: uploads land here (not the index) and only an admin's
 	// approval promotes them. Gated by the KA_ADMIN_USERS allowlist.
 	adminH := &handler.AdminHandler{
-		Review: reviewStore, Indexer: uploadIndexer, Embedder: embedder, Log: log,
+		Review: reviewStore, Indexer: uploadIndexer, Embedder: embedder, Publish: publish, Log: log,
 	}
 	adminAuthed := authed.With(middleware.RequireAdmin(cfg.AdminUsers))
 	adminAuthed.Get("/v1/admin/pending", adminH.List)
+	adminAuthed.Get("/v1/admin/pending/{id}/text", adminH.Text)
 	adminAuthed.Post("/v1/admin/pending/{id}/approve", adminH.Approve)
 	adminAuthed.Post("/v1/admin/pending/{id}/reject", adminH.Reject)
 

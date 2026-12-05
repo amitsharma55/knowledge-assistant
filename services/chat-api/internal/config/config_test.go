@@ -48,3 +48,13 @@ func TestLoadReadsUsage(t *testing.T) {
 		t.Fatalf("usage config not loaded: %+v", c)
 	}
 }
+
+func TestLoadReadsReviewBucket(t *testing.T) {
+	if c := Load(); c.ReviewBucket != "" {
+		t.Fatalf("ReviewBucket should default empty (in-memory queue), got %q", c.ReviewBucket)
+	}
+	t.Setenv("KA_REVIEW_BUCKET", "ka-docs-local")
+	if c := Load(); c.ReviewBucket != "ka-docs-local" {
+		t.Fatalf("ReviewBucket = %q", c.ReviewBucket)
+	}
+}

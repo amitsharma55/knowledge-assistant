@@ -2,12 +2,15 @@ package handler
 
 import (
 	"context"
+	"errors"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
+	"github.com/example/knowledge-assistant/internal/index"
 	"github.com/example/knowledge-assistant/internal/review"
 	"github.com/example/knowledge-assistant/internal/team"
 	"github.com/example/knowledge-assistant/services/chat-api/internal/middleware"
@@ -17,9 +20,14 @@ import (
 // adminReq builds a scoped request carrying chi URL param id=<id>.
 func adminReq(t *testing.T, method, id string) *http.Request {
 	t.Helper()
+	return adminReqBody(t, method, id, "")
+}
+
+func adminReqBody(t *testing.T, method, id, body string) *http.Request {
+	t.Helper()
 	reg := team.NewRegistry(team.DefaultInfos())
 	coupa, _ := reg.Parse("coupa")
-	r := httptest.NewRequest(method, "/v1/admin/pending", nil)
+	r := httptest.NewRequest(method, "/v1/admin/pending", strings.NewReader(body))
 	ctx := middleware.ContextWithScopeForTest(r.Context(), coupa, "dev@example.com")
 	if id != "" {
 		rctx := chi.NewRouteContext()
@@ -88,5 +96,171 @@ func TestAdmin_Approve_NoIndexer(t *testing.T) {
 	got, _ := store.Get(context.Background(), "coupa", id)
 	if got.Status != review.Pending {
 		t.Fatalf("status = %q, want still pending", got.Status)
+	}
+}
+
+type stubEmbedder struct{}
+
+func (stubEmbedder) Embed(context.Context, string) ([]float32, error) {
+	return []float32{0.1, 0.2}, nil
+}
+
+// bulkServer is an OpenSearch stand-in that records each _bulk body and the
+// order of events, so a test can assert indexing happened before publishing.
+func bulkServer(t *testing.T, events *[]string) *index.Indexer {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		*events = append(*events, "bulk:"+string(b))
+		_, _ = w.Write([]byte(`{"errors":false,"items":[]}`))
+	}))
+	t.Cleanup(srv.Close)
+	return &index.Indexer{BaseURL: srv.URL, Index: "kb", HTTP: srv.Client()}
+}
+
+func TestAdmin_Approve_PublishesAfterIndex(t *testing.T) {
+	store := review.NewMemoryStore()
+	id, _ := store.Enqueue(context.Background(), review.Item{Team: "coupa", Filename: "a.pdf", Text: "Resend the invoice."})
+	var events []string
+	h := &AdminHandler{
+		Review: store, Indexer: bulkServer(t, &events), Embedder: stubEmbedder{}, Log: slog.Default(),
+		Publish: func(_ context.Context, it review.Item) error {
+			events = append(events, "publish:"+it.ID)
+			return nil
+		},
+	}
+	rec := httptest.NewRecorder()
+	h.Approve(rec, adminReq(t, http.MethodPost, id))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("code = %d body = %s", rec.Code, rec.Body.String())
+	}
+	if len(events) != 2 || !strings.HasPrefix(events[0], "bulk:") || events[1] != "publish:"+id {
+		t.Fatalf("want index then publish, got %q", events)
+	}
+	if !strings.Contains(events[0], `"pageId":"`+review.UploadPageID(id)+`"`) {
+		t.Fatalf("indexed under the wrong page id (reseed would duplicate): %s", events[0])
+	}
+	if got, _ := store.Get(context.Background(), "coupa", id); got.Status != review.Approved {
+		t.Fatalf("status = %q, want approved", got.Status)
+	}
+}
+
+func TestAdmin_Approve_PublishFails502StaysPending(t *testing.T) {
+	store := review.NewMemoryStore()
+	id, _ := store.Enqueue(context.Background(), review.Item{Team: "coupa", Filename: "a.pdf", Text: "x"})
+	var events []string
+	h := &AdminHandler{
+		Review: store, Indexer: bulkServer(t, &events), Embedder: stubEmbedder{}, Log: slog.Default(),
+		Publish: func(context.Context, review.Item) error { return errors.New("s3 down") },
+	}
+	rec := httptest.NewRecorder()
+	h.Approve(rec, adminReq(t, http.MethodPost, id))
+	if rec.Code != http.StatusBadGateway {
+		t.Fatalf("code = %d, want 502", rec.Code)
+	}
+	if got, _ := store.Get(context.Background(), "coupa", id); got.Status != review.Pending {
+		t.Fatalf("status = %q, want still pending", got.Status)
+	}
+}
+
+func TestAdmin_Approve_OtherTeam404(t *testing.T) {
+	store := review.NewMemoryStore()
+	id, _ := store.Enqueue(context.Background(), review.Item{Team: "star", Filename: "a.pdf", Text: "x"})
+	var events []string
+	published := false
+	h := &AdminHandler{
+		Review: store, Indexer: bulkServer(t, &events), Embedder: stubEmbedder{}, Log: slog.Default(),
+		Publish: func(context.Context, review.Item) error { published = true; return nil },
+	}
+	rec := httptest.NewRecorder()
+	h.Approve(rec, adminReq(t, http.MethodPost, id)) // caller is coupa
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("code = %d, want 404", rec.Code)
+	}
+	if published || len(events) != 0 {
+		t.Fatalf("another team's item was indexed or published: %q", events)
+	}
+}
+
+func TestAdmin_Approve_NotPending409(t *testing.T) {
+	store := review.NewMemoryStore()
+	id, _ := store.Enqueue(context.Background(), review.Item{Team: "coupa", Filename: "a.pdf", Text: "x"})
+	_ = store.SetStatus(context.Background(), "coupa", id, review.Rejected, "")
+	var events []string
+	h := &AdminHandler{Review: store, Indexer: bulkServer(t, &events), Embedder: stubEmbedder{}, Log: slog.Default()}
+	rec := httptest.NewRecorder()
+	h.Approve(rec, adminReq(t, http.MethodPost, id))
+	if rec.Code != http.StatusConflict {
+		t.Fatalf("code = %d, want 409", rec.Code)
+	}
+	if len(events) != 0 {
+		t.Fatalf("decided item was re-indexed")
+	}
+}
+
+func TestAdmin_Reject_StoresReason(t *testing.T) {
+	store := review.NewMemoryStore()
+	id, _ := store.Enqueue(context.Background(), review.Item{Team: "coupa", Filename: "a.pdf"})
+	h := &AdminHandler{Review: store, Log: slog.Default()}
+	rec := httptest.NewRecorder()
+	h.Reject(rec, adminReqBody(t, http.MethodPost, id, `{"reason":"duplicate of X"}`))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("code = %d", rec.Code)
+	}
+	if got, _ := store.Get(context.Background(), "coupa", id); got.Reason != "duplicate of X" {
+		t.Fatalf("reason = %q", got.Reason)
+	}
+}
+
+func TestAdmin_Reject_ReasonTooLong400(t *testing.T) {
+	store := review.NewMemoryStore()
+	id, _ := store.Enqueue(context.Background(), review.Item{Team: "coupa", Filename: "a.pdf"})
+	h := &AdminHandler{Review: store, Log: slog.Default()}
+	rec := httptest.NewRecorder()
+	h.Reject(rec, adminReqBody(t, http.MethodPost, id, `{"reason":"`+strings.Repeat("x", 501)+`"}`))
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("code = %d, want 400", rec.Code)
+	}
+	if got, _ := store.Get(context.Background(), "coupa", id); got.Status != review.Pending {
+		t.Fatalf("status = %q, want still pending", got.Status)
+	}
+}
+
+func TestAdmin_Reject_NotPending409(t *testing.T) {
+	store := review.NewMemoryStore()
+	id, _ := store.Enqueue(context.Background(), review.Item{Team: "coupa", Filename: "a.pdf"})
+	_ = store.SetStatus(context.Background(), "coupa", id, review.Approved, "")
+	h := &AdminHandler{Review: store, Log: slog.Default()}
+	rec := httptest.NewRecorder()
+	h.Reject(rec, adminReq(t, http.MethodPost, id))
+	if rec.Code != http.StatusConflict {
+		t.Fatalf("code = %d, want 409", rec.Code)
+	}
+}
+
+func TestAdmin_Text_ReturnsBody(t *testing.T) {
+	store := review.NewMemoryStore()
+	it := review.Item{Team: "coupa", Filename: "a.pdf", Text: "Resend the invoice."}
+	id, _ := store.Enqueue(context.Background(), it)
+	it.ID = id
+	h := &AdminHandler{Review: store, Log: slog.Default()}
+	rec := httptest.NewRecorder()
+	h.Text(rec, adminReq(t, http.MethodGet, id))
+	if rec.Code != http.StatusOK || !strings.HasPrefix(rec.Header().Get("Content-Type"), "text/plain") {
+		t.Fatalf("code = %d ct = %q", rec.Code, rec.Header().Get("Content-Type"))
+	}
+	if rec.Body.String() != review.Body(it) {
+		t.Fatalf("body = %q, want %q", rec.Body.String(), review.Body(it))
+	}
+}
+
+func TestAdmin_Text_OtherTeam404(t *testing.T) {
+	store := review.NewMemoryStore()
+	id, _ := store.Enqueue(context.Background(), review.Item{Team: "star", Filename: "a.pdf", Text: "x"})
+	h := &AdminHandler{Review: store, Log: slog.Default()}
+	rec := httptest.NewRecorder()
+	h.Text(rec, adminReq(t, http.MethodGet, id))
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("code = %d, want 404", rec.Code)
 	}
 }

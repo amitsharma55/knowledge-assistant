@@ -41,7 +41,7 @@ type Item struct {
 	Bytes     int           `json:"bytes"`
 	CreatedAt time.Time     `json:"createdAt"`
 	Reason    string        `json:"reason,omitempty"`
-	DecidedAt time.Time     `json:"decidedAt,omitempty"`
+	DecidedAt time.Time     `json:"decidedAt,omitzero"`
 }
 
 // Store methods take the caller's team so an id from another team reads as

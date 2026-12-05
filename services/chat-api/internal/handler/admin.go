@@ -1,8 +1,10 @@
 package handler
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"log/slog"
 	"net/http"
 	"time"
@@ -22,8 +24,13 @@ type AdminHandler struct {
 	Review   review.Store
 	Indexer  *index.Indexer // nil in fixtures mode; Approve then returns 503
 	Embedder rag.Embedder
-	Log      *slog.Logger
+	// Publish writes an approved upload to durable storage so the reseed keeps
+	// it. Nil with the in-memory queue: approval then lasts until the next reseed.
+	Publish func(ctx context.Context, it review.Item) error
+	Log     *slog.Logger
 }
+
+const maxReasonLen = 500
 
 func (h *AdminHandler) List(w http.ResponseWriter, r *http.Request) {
 	scope, ok := middleware.ScopeFromContext(r.Context())
@@ -53,16 +60,47 @@ func (h *AdminHandler) Reject(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if err := h.Review.SetStatus(r.Context(), team, id, review.Rejected, ""); err != nil {
+	// The reason is optional: an empty body rejects without one.
+	var body struct {
+		Reason string `json:"reason"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 8<<10)).Decode(&body); err != nil && !errors.Is(err, io.EOF) {
+		http.Error(w, "body must be JSON like {\"reason\": \"...\"}", http.StatusBadRequest)
+		return
+	}
+	if len([]rune(body.Reason)) > maxReasonLen {
+		http.Error(w, "reason must be at most 500 characters", http.StatusBadRequest)
+		return
+	}
+	if err := h.Review.SetStatus(r.Context(), team, id, review.Rejected, body.Reason); err != nil {
 		h.status404or500(w, err)
 		return
 	}
 	w.WriteHeader(http.StatusOK)
 }
 
-// Approve promotes the reviewed document into the index, then marks it
-// approved. Status advances only after a successful index so a transient index
-// failure leaves the item pending and retryable.
+// Text serves the document as it would be indexed, so the reviewer judges
+// exactly what users will be answered from.
+func (h *AdminHandler) Text(w http.ResponseWriter, r *http.Request) {
+	team, ok := teamOf(w, r)
+	if !ok {
+		return
+	}
+	it, err := h.Review.Get(r.Context(), team, chi.URLParam(r, "id"))
+	if err != nil {
+		h.status404or500(w, err)
+		return
+	}
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	_, _ = io.WriteString(w, review.Body(it))
+}
+
+// Approve indexes the document, publishes it for the reseed, then marks it
+// approved. Status advances only after both succeed, so a failure leaves the
+// item pending and a retry re-indexes the same chunk ids. Index comes before
+// publish: if publishing fails and the item is later rejected, the stray
+// chunks vanish at the next reseed, whereas a stray S3 object would be
+// re-indexed forever.
 func (h *AdminHandler) Approve(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
 	team, ok := teamOf(w, r)
@@ -74,36 +112,51 @@ func (h *AdminHandler) Approve(w http.ResponseWriter, r *http.Request) {
 		h.status404or500(w, err)
 		return
 	}
+	if it.Status != review.Pending {
+		h.status404or500(w, review.ErrNotPending)
+		return
+	}
 	if h.Indexer == nil {
 		http.Error(w, "indexing unavailable (fixtures mode); run with OpenSearch configured", http.StatusServiceUnavailable)
 		return
 	}
-	// Rebuild the ingest.Page exactly as the upload path did, so indexed output
-	// is identical to the pre-review behavior — only gated by approval.
+	// PageID and body match what the reseed derives from the published
+	// object, so the same chunks get the same ids either way.
 	page := ingest.Page{
 		Team:      it.Team,
 		SpaceKey:  "UPLOAD",
-		PageID:    it.ID,
+		PageID:    review.UploadPageID(it.ID),
 		Title:     it.Filename,
 		URL:       "upload://" + it.ID + "/" + it.Filename,
-		Markdown:  it.Text,
+		Markdown:  review.Body(it),
 		UpdatedAt: time.Now(),
 	}
 	if _, err := ingest.Ingest(r.Context(), page, h.Embedder, h.Indexer); err != nil {
 		http.Error(w, "index failed: "+err.Error(), http.StatusBadGateway)
 		return
 	}
+	if h.Publish != nil {
+		if err := h.Publish(r.Context(), it); err != nil {
+			h.Log.Error("review publish failed", "id", it.ID, "err", err)
+			http.Error(w, "publish failed; the item is still pending, retry approve", http.StatusBadGateway)
+			return
+		}
+	}
 	if err := h.Review.SetStatus(r.Context(), team, id, review.Approved, ""); err != nil {
-		http.Error(w, "status update failed", http.StatusInternalServerError)
+		h.status404or500(w, err)
 		return
 	}
-	h.Log.Info("review approved", "id", it.ID, "team", it.Team, "file", it.Filename)
+	h.Log.Info("review approved", "id", it.ID, "team", it.Team, "file", it.Filename, "published", h.Publish != nil)
 	w.WriteHeader(http.StatusOK)
 }
 
 func (h *AdminHandler) status404or500(w http.ResponseWriter, err error) {
 	if errors.Is(err, review.ErrNotFound) {
 		http.Error(w, "not found", http.StatusNotFound)
+		return
+	}
+	if errors.Is(err, review.ErrNotPending) {
+		http.Error(w, "already approved or rejected", http.StatusConflict)
 		return
 	}
 	http.Error(w, "internal error", http.StatusInternalServerError)
