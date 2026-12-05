@@ -1,4 +1,4 @@
-.PHONY: dev-up dev-down embed-pull reset-index seed seed-s3 run-api run-ingest run-ui test lint tf-check tf-backend k8s-check images build
+.PHONY: usage-table-local dev-up dev-down embed-pull reset-index seed seed-s3 run-api run-ingest run-ui test lint tf-check tf-backend k8s-check images build
 
 dev-up:
 	docker compose -f deploy/docker/docker-compose.yml up -d
@@ -19,6 +19,23 @@ embed-pull:
 # ranks stale chunks against fresh ones. Safe here because this index holds
 # nothing but fixtures; EnsureIndex deliberately refuses to drop an index on
 # its own, so the deletion is explicit and lives only in this dev target.
+# Local token metering (opt-in): creates the usage table in LocalStack with the
+# same keys and TTL as terraform/foundation/usage.tf. LocalStack keeps no data
+# across a container restart, so rerun this after `make dev-up` recreates it.
+# Dummy credentials: LocalStack accepts any, and this never touches real AWS.
+LOCALSTACK_AWS = AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test AWS_REGION=us-east-1 \
+	aws --endpoint-url http://localhost:4566
+usage-table-local:
+	@$(LOCALSTACK_AWS) dynamodb describe-table --table-name ka-token-usage >/dev/null 2>&1 && \
+		echo "ka-token-usage already exists in LocalStack" || { \
+	$(LOCALSTACK_AWS) dynamodb create-table --table-name ka-token-usage \
+		--attribute-definitions AttributeName=pk,AttributeType=S AttributeName=sk,AttributeType=S \
+		--key-schema AttributeName=pk,KeyType=HASH AttributeName=sk,KeyType=RANGE \
+		--billing-mode PAY_PER_REQUEST >/dev/null && \
+	$(LOCALSTACK_AWS) dynamodb update-time-to-live --table-name ka-token-usage \
+		--time-to-live-specification Enabled=true,AttributeName=expiresAt >/dev/null && \
+	echo "created ka-token-usage in LocalStack"; }
+
 reset-index:
 	@curl -s -X DELETE "$${KA_OPENSEARCH_URL:-http://localhost:9200}/$${KA_OPENSEARCH_INDEX:-kb-chunks}" >/dev/null || true
 

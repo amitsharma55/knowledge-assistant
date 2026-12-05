@@ -22,10 +22,14 @@ services:
       - opensearch-data:/usr/share/opensearch/data
 
   localstack:
-    image: localstack/localstack:3
+    # 4, not 3: aws-sdk-go-v2's CloudWatch client speaks the CBOR protocol,
+    # which LocalStack 3 cannot decode (PutMetricData fails with a 500).
+    image: localstack/localstack:4
     restart: unless-stopped
     environment:
-      - SERVICES=s3
+      # dynamodb + cloudwatch back the optional local token metering
+      # (make usage-table-local); see KA_USAGE_TABLE in .env.example.
+      - SERVICES=s3,dynamodb,cloudwatch
       - DEFAULT_REGION=us-east-1
     ports:
       - "4566:4566"

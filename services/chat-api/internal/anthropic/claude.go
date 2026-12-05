@@ -11,10 +11,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"strings"
 
 	"github.com/example/knowledge-assistant/internal/rag"
+	"github.com/example/knowledge-assistant/internal/usage"
 )
 
 const endpoint = "https://api.anthropic.com/v1/messages"
@@ -24,6 +26,11 @@ type Client struct {
 	Model     string
 	MaxTokens int
 	HTTP      *http.Client
+	// Prices costs the answer's tokens for the query's usage tally; Log
+	// carries the one "unpriced model" warning. Both matter only when a
+	// tally is running (KA_USAGE_TABLE set).
+	Prices usage.Prices
+	Log    *slog.Logger
 }
 
 type messagesReq struct {
@@ -75,10 +82,11 @@ func (c *Client) Stream(ctx context.Context, prompt rag.Prompt, out chan<- rag.S
 	if maxTok == 0 {
 		maxTok = 1024
 	}
+	msgs := Messages(prompt)
 	body, _ := json.Marshal(messagesReq{
 		Model: c.Model, MaxTokens: maxTok, Stream: true,
 		System:   prompt.System,
-		Messages: Messages(prompt),
+		Messages: msgs,
 	})
 	req, _ := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
 	req.Header.Set("x-api-key", c.APIKey)
@@ -94,6 +102,30 @@ func (c *Client) Stream(ctx context.Context, prompt rag.Prompt, out chan<- rag.S
 	if resp.StatusCode >= 300 {
 		b, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
 		return fmt.Errorf("anthropic %d: %s", resp.StatusCode, strings.TrimSpace(string(b)))
+	}
+
+	// Usage arrives in the stream: input tokens on message_start, the running
+	// output total on message_delta. Recorded on any return once
+	// message_start was seen, so a stopped or failed answer still counts the
+	// tokens it was billed for.
+	var in, outTok int
+	if usage.From(ctx) != nil {
+		defer func() {
+			if in == 0 {
+				return
+			}
+			var text strings.Builder
+			text.WriteString(prompt.System)
+			for _, m := range msgs {
+				text.WriteString(m.Content)
+			}
+			usage.Add(ctx, usage.Call{
+				Caller: "answer", Model: c.Model,
+				EstimatedInput: usage.Estimate(c.Model, text.String()),
+				InputTokens:    in, OutputTokens: outTok,
+				CostUSD: c.Prices.CostOrWarn(c.Log, c.Model, in, outTok),
+			})
+		}()
 	}
 
 	scanner := bufio.NewScanner(resp.Body)
@@ -113,9 +145,23 @@ func (c *Client) Stream(ctx context.Context, prompt rag.Prompt, out chan<- rag.S
 				Type string `json:"type"`
 				Text string `json:"text"`
 			} `json:"delta"`
+			Message struct {
+				Usage struct {
+					InputTokens int `json:"input_tokens"`
+				} `json:"usage"`
+			} `json:"message"`
+			Usage struct {
+				OutputTokens int `json:"output_tokens"`
+			} `json:"usage"`
 		}
 		if err := json.Unmarshal([]byte(data), &evt); err != nil {
 			continue
+		}
+		switch evt.Type {
+		case "message_start":
+			in = evt.Message.Usage.InputTokens
+		case "message_delta":
+			outTok = evt.Usage.OutputTokens
 		}
 		if evt.Type != "content_block_delta" || evt.Delta.Type != "text_delta" || evt.Delta.Text == "" {
 			continue

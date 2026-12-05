@@ -50,7 +50,9 @@ func New(o Options) (rag.Embedder, int, error) {
 			Dim:     o.Dim,
 			// Generous: a cold model is loaded into memory on the first
 			// call, which takes far longer than a warm embed.
-			HTTP: &http.Client{Timeout: 60 * time.Second},
+			// Metered only where a tally runs (chat-api's query embeds);
+			// the indexer starts none, so it is a passthrough there.
+			HTTP: &http.Client{Timeout: 60 * time.Second, Transport: usage.OllamaTransport{Caller: "embed"}},
 		}, o.Dim, nil
 	case "bedrock":
 		// Titan on Bedrock is the daily-EKS embedder. The client resolves its

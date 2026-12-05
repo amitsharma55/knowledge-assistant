@@ -194,7 +194,7 @@ run-api` and `make seed` both source it. The variables that matter most:
 | `ANTHROPIC_API_KEY` | — | Required when `KA_LLM_MODE=anthropic`. |
 | `KA_ANTHROPIC_MODEL` | `claude-sonnet-5-5` | Model used in `anthropic` mode. |
 | `KA_BEDROCK_CLAUDE_MODEL` | — | Required when `KA_LLM_MODE=bedrock`: a Bedrock model or inference-profile id (AWS uses `us.anthropic.claude-sonnet-4-6`). Needs AWS creds and `AWS_REGION`. |
-| `KA_USAGE_TABLE` | — | DynamoDB table for per-query token usage. Unset (local) turns metering and the Admin **Usage** tab off. Set in AWS from Terraform. |
+| `KA_USAGE_TABLE` | — | DynamoDB table for per-query token usage. Unset turns metering and the Admin **Usage** tab off. Set in AWS from Terraform; locally, opt in with `make usage-table-local` and the LocalStack block in `.env.example`. |
 | `KA_MODEL_PRICES` | — | `{"<modelId>": {"in": usdPer1M, "out": usdPer1M}}`. An unpriced model records cost 0 with one warning. |
 | `KA_TEAM_USAGE_LIMITS` | — | `{"<team>": {"daily_tokens": n, "monthly_cost_usd": n}}`, from foundation's `usage_team_limits`. The Usage tab warns at `KA_USAGE_ALARM_FRACTION` (0.8), the same point the CloudWatch alarms fire. |
 | `KA_EMBED_MODE` | `ollama` | Embedding backend: `ollama`, `bedrock`, or `mock`. |

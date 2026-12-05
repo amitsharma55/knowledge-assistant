@@ -25,6 +25,7 @@ import (
 	"github.com/example/knowledge-assistant/internal/rewrite"
 	"github.com/example/knowledge-assistant/internal/servicenow"
 	"github.com/example/knowledge-assistant/internal/team"
+	"github.com/example/knowledge-assistant/internal/usage"
 	"github.com/example/knowledge-assistant/services/chat-api/internal/anthropic"
 	"github.com/example/knowledge-assistant/services/chat-api/internal/bedrock"
 	"github.com/example/knowledge-assistant/services/chat-api/internal/config"
@@ -120,6 +121,8 @@ func main() {
 			Model:     cfg.AnthropicModel,
 			MaxTokens: 1024,
 			HTTP:      &http.Client{Timeout: 120 * time.Second},
+			Prices:    usageCfg.Prices,
+			Log:       log,
 		}
 		log.Info("using anthropic", "model", cfg.AnthropicModel)
 	case "bedrock":
@@ -177,7 +180,7 @@ func main() {
 		orch.Reranker = rerank.Ollama{
 			BaseURL: cfg.RerankURL,
 			Model:   cfg.RerankModel,
-			HTTP:    &http.Client{Timeout: cfg.RerankTimeout},
+			HTTP:    &http.Client{Timeout: cfg.RerankTimeout, Transport: usage.OllamaTransport{Caller: "rerank"}},
 		}
 		log.Info("using reranker", "mode", "ollama", "model", cfg.RerankModel,
 			"url", cfg.RerankURL, "timeout", cfg.RerankTimeout)
@@ -201,7 +204,7 @@ func main() {
 		orch.Rewriter = rewrite.Ollama{
 			BaseURL: cfg.RewriteURL,
 			Model:   cfg.RewriteModel,
-			HTTP:    &http.Client{Timeout: cfg.RewriteTimeout},
+			HTTP:    &http.Client{Timeout: cfg.RewriteTimeout, Transport: usage.OllamaTransport{Caller: "rewrite"}},
 		}
 		log.Info("using query rewriter", "mode", "ollama", "model", cfg.RewriteModel,
 			"url", cfg.RewriteURL, "timeout", cfg.RewriteTimeout)
@@ -281,7 +284,7 @@ func main() {
 		// rewrite model/endpoint config.
 		switch cfg.ServiceNowClassify {
 		case "ollama":
-			orch.Classifier = classify.Ollama{BaseURL: cfg.RewriteURL, Model: cfg.RewriteModel, HTTP: &http.Client{Timeout: cfg.RewriteTimeout}}
+			orch.Classifier = classify.Ollama{BaseURL: cfg.RewriteURL, Model: cfg.RewriteModel, HTTP: &http.Client{Timeout: cfg.RewriteTimeout, Transport: usage.OllamaTransport{Caller: "classify"}}}
 			log.Info("ticket intent classifier enabled", "mode", "ollama", "model", cfg.RewriteModel)
 		case "bedrock":
 			bc, err := awsx.BedrockRuntime(context.Background())
