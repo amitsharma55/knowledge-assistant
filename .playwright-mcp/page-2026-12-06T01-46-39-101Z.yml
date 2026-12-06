@@ -1,0 +1,518 @@
+- generic [ref=f18e32]:
+  - banner [ref=f18e33]:
+    - generic [ref=f18e34]:
+      - generic [ref=f18e35]: KA
+      - generic [ref=f18e36]: Knowledge Assistant
+    - generic [ref=f18e37]:
+      - generic [ref=f18e38]: Team
+      - combobox "Team" [ref=f18e39]:
+        - option "Coupa AWS Middleware" [selected]
+        - option "Star"
+        - option "HR"
+    - heading "What fields does the ServiceNow integration send?" [level=1] [ref=f18e441]
+    - button "Admin" [ref=f18e41]
+    - button "New chat" [ref=f18e42]
+  - generic [ref=f18e43]:
+    - complementary "Conversations" [ref=f18e44]:
+      - button "Add to knowledge base" [ref=f18e46]
+      - generic [ref=f18e48]:
+        - heading "Today" [level=2] [ref=f18e49]
+        - list [ref=f18e50]:
+          - listitem [ref=f18e442]:
+            - button "What fields does the ServiceNow integration send?" [ref=f18e443]
+            - button "Delete conversation What fields does the ServiceNow integration send?" [ref=f18e444]
+          - listitem [ref=f18e51]:
+            - button "What fields does the ServiceNow integration send?" [ref=f18e52]
+            - button "Delete conversation What fields does the ServiceNow integration send?" [ref=f18e53]
+          - listitem [ref=f18e57]:
+            - button "What fields does the ServiceNow integration send?" [ref=f18e58]
+            - button "Delete conversation What fields does the ServiceNow integration send?" [ref=f18e59]
+      - generic [ref=f18e63]:
+        - heading "Yesterday" [level=2] [ref=f18e64]
+        - list [ref=f18e65]:
+          - listitem [ref=f18e66]:
+            - button "What is Coupa contract compliance?" [ref=f18e67]
+            - button "Delete conversation What is Coupa contract compliance?" [ref=f18e68]
+          - listitem [ref=f18e72]:
+            - button "Can you edit a requisition's lines in the Coupa mobile app?" [ref=f18e73]
+            - button "Delete conversation Can you edit a requisition's lines in the Coupa mobile app?" [ref=f18e74]
+          - listitem [ref=f18e78]:
+            - button "Where do Coupa supplier diversity classifications come from?" [ref=f18e79]
+            - button "Delete conversation Where do Coupa supplier diversity classifications come from?" [ref=f18e80]
+          - listitem [ref=f18e84]:
+            - button "How often do Coupa Inventory on-hand quantities sync from…" [ref=f18e85]
+            - button "Delete conversation How often do Coupa Inventory on-hand quantities sync from…" [ref=f18e86]
+          - listitem [ref=f18e90]:
+            - button "How are Coupa Pay virtual card numbers issued for a purch…" [ref=f18e91]
+            - button "Delete conversation How are Coupa Pay virtual card numbers issued for a purch…" [ref=f18e92]
+          - listitem [ref=f18e96]:
+            - button "Which AWS account and region do the Coupa middleware inte…" [ref=f18e97]
+            - button "Delete conversation Which AWS account and region do the Coupa middleware inte…" [ref=f18e98]
+          - listitem [ref=f18e102]:
+            - button "Who is on call for the Coupa AWS Middleware integrations?" [ref=f18e103]
+            - button "Delete conversation Who is on call for the Coupa AWS Middleware integrations?" [ref=f18e104]
+          - listitem [ref=f18e108]:
+            - button "What does the middleware return to Coupa when the on-prem…" [ref=f18e109]
+            - button "Delete conversation What does the middleware return to Coupa when the on-prem…" [ref=f18e110]
+          - listitem [ref=f18e114]:
+            - button "What JSON field does the AVR SOAP element InvoiceNbr map …" [ref=f18e115]
+            - button "Delete conversation What JSON field does the AVR SOAP element InvoiceNbr map …" [ref=f18e116]
+          - listitem [ref=f18e120]:
+            - button "Which on-prem systems supply AVR's data?" [ref=f18e121]
+            - button "Delete conversation Which on-prem systems supply AVR's data?" [ref=f18e122]
+          - listitem [ref=f18e126]:
+            - button "Which SOAP operations does the AVR service expose?" [ref=f18e127]
+            - button "Delete conversation Which SOAP operations does the AVR service expose?" [ref=f18e128]
+          - listitem [ref=f18e132]:
+            - button "Is AVR a push or pull integration?" [ref=f18e133]
+            - button "Delete conversation Is AVR a push or pull integration?" [ref=f18e134]
+          - listitem [ref=f18e138]:
+            - button "When did the Icertis integration start handling amendment…" [ref=f18e139]
+            - button "Delete conversation When did the Icertis integration start handling amendment…" [ref=f18e140]
+          - listitem [ref=f18e144]:
+            - button "What happens if the resync confirmation back to Icertis f…" [ref=f18e145]
+            - button "Delete conversation What happens if the resync confirmation back to Icertis f…" [ref=f18e146]
+          - listitem [ref=f18e150]:
+            - button "Which Icertis field becomes the Coupa external ID?" [ref=f18e151]
+            - button "Delete conversation Which Icertis field becomes the Coupa external ID?" [ref=f18e152]
+          - listitem [ref=f18e156]:
+            - button "What are the three phases of the Icertis contract integra…" [ref=f18e157]
+            - button "Delete conversation What are the three phases of the Icertis contract integra…" [ref=f18e158]
+          - listitem [ref=f18e162]:
+            - button "If the ServiceNow product sync fails with a duplicate ite…" [ref=f18e163]
+            - button "Delete conversation If the ServiceNow product sync fails with a duplicate ite…" [ref=f18e164]
+          - listitem [ref=f18e168]:
+            - button "How often does the ServiceNow request sync pull purchased…" [ref=f18e169]
+            - button "Delete conversation How often does the ServiceNow request sync pull purchased…" [ref=f18e170]
+          - listitem [ref=f18e174]:
+            - button "Which fields does the ServiceNow product sync send from C…" [ref=f18e175]
+            - button "Delete conversation Which fields does the ServiceNow product sync send from C…" [ref=f18e176]
+          - listitem [ref=f18e180]:
+            - button "If the ServiceNow product sync fails with a duplicate ite…" [ref=f18e181]
+            - button "Delete conversation If the ServiceNow product sync fails with a duplicate ite…" [ref=f18e182]
+          - listitem [ref=f18e186]:
+            - button "How often does the ServiceNow request sync pull purchased…" [ref=f18e187]
+            - button "Delete conversation How often does the ServiceNow request sync pull purchased…" [ref=f18e188]
+          - listitem [ref=f18e192]:
+            - button "Which fields does the ServiceNow product sync send from C…" [ref=f18e193]
+            - button "Delete conversation Which fields does the ServiceNow product sync send from C…" [ref=f18e194]
+          - listitem [ref=f18e198]:
+            - button "Which fields does the ServiceNow product sync send from C…" [ref=f18e199]
+            - button "Delete conversation Which fields does the ServiceNow product sync send from C…" [ref=f18e200]
+      - generic [ref=f18e204]:
+        - heading "Previous 7 days" [level=2] [ref=f18e205]
+        - list [ref=f18e206]:
+          - listitem [ref=f18e207]:
+            - button "Tell me current leave policy and specifically carry over …" [ref=f18e208]
+            - button "Delete conversation Tell me current leave policy and specifically carry over …" [ref=f18e209]
+          - listitem [ref=f18e213]:
+            - button "Can you check if u_coupa_supplier_id field is being used …" [ref=f18e214]
+            - button "Delete conversation Can you check if u_coupa_supplier_id field is being used …" [ref=f18e215]
+          - listitem [ref=f18e219]:
+            - button "Who is the point of contact for Coupa?" [ref=f18e220]
+            - button "Delete conversation Who is the point of contact for Coupa?" [ref=f18e221]
+          - listitem [ref=f18e225]:
+            - button "Hey There" [ref=f18e226]
+            - button "Delete conversation Hey There" [ref=f18e227]
+          - listitem [ref=f18e231]:
+            - button "What fields does the ServiceNow integration send?" [ref=f18e232]
+            - button "Delete conversation What fields does the ServiceNow integration send?" [ref=f18e233]
+          - listitem [ref=f18e237]:
+            - button "What is Coupa contract compliance?" [ref=f18e238]
+            - button "Delete conversation What is Coupa contract compliance?" [ref=f18e239]
+          - listitem [ref=f18e243]:
+            - button "Can you edit a requisition's lines in the Coupa mobile app?" [ref=f18e244]
+            - button "Delete conversation Can you edit a requisition's lines in the Coupa mobile app?" [ref=f18e245]
+          - listitem [ref=f18e249]:
+            - button "Where do Coupa supplier diversity classifications come from?" [ref=f18e250]
+            - button "Delete conversation Where do Coupa supplier diversity classifications come from?" [ref=f18e251]
+          - listitem [ref=f18e255]:
+            - button "How often do Coupa Inventory on-hand quantities sync from…" [ref=f18e256]
+            - button "Delete conversation How often do Coupa Inventory on-hand quantities sync from…" [ref=f18e257]
+          - listitem [ref=f18e261]:
+            - button "How are Coupa Pay virtual card numbers issued for a purch…" [ref=f18e262]
+            - button "Delete conversation How are Coupa Pay virtual card numbers issued for a purch…" [ref=f18e263]
+          - listitem [ref=f18e267]:
+            - button "Which AWS account and region do the Coupa middleware inte…" [ref=f18e268]
+            - button "Delete conversation Which AWS account and region do the Coupa middleware inte…" [ref=f18e269]
+          - listitem [ref=f18e273]:
+            - button "Who is on call for the Coupa AWS Middleware integrations?" [ref=f18e274]
+            - button "Delete conversation Who is on call for the Coupa AWS Middleware integrations?" [ref=f18e275]
+          - listitem [ref=f18e279]:
+            - button "What does the middleware return to Coupa when the on-prem…" [ref=f18e280]
+            - button "Delete conversation What does the middleware return to Coupa when the on-prem…" [ref=f18e281]
+          - listitem [ref=f18e285]:
+            - button "What JSON field does the AVR SOAP element InvoiceNbr map …" [ref=f18e286]
+            - button "Delete conversation What JSON field does the AVR SOAP element InvoiceNbr map …" [ref=f18e287]
+          - listitem [ref=f18e291]:
+            - button "Which on-prem systems supply AVR's data?" [ref=f18e292]
+            - button "Delete conversation Which on-prem systems supply AVR's data?" [ref=f18e293]
+          - listitem [ref=f18e297]:
+            - button "Which SOAP operations does the AVR service expose?" [ref=f18e298]
+            - button "Delete conversation Which SOAP operations does the AVR service expose?" [ref=f18e299]
+          - listitem [ref=f18e303]:
+            - button "Is AVR a push or pull integration?" [ref=f18e304]
+            - button "Delete conversation Is AVR a push or pull integration?" [ref=f18e305]
+          - listitem [ref=f18e309]:
+            - button "When did the Icertis integration start handling amendment…" [ref=f18e310]
+            - button "Delete conversation When did the Icertis integration start handling amendment…" [ref=f18e311]
+          - listitem [ref=f18e315]:
+            - button "What happens if the resync confirmation back to Icertis f…" [ref=f18e316]
+            - button "Delete conversation What happens if the resync confirmation back to Icertis f…" [ref=f18e317]
+          - listitem [ref=f18e321]:
+            - button "Which Icertis field becomes the Coupa external ID?" [ref=f18e322]
+            - button "Delete conversation Which Icertis field becomes the Coupa external ID?" [ref=f18e323]
+          - listitem [ref=f18e327]:
+            - button "What are the three phases of the Icertis contract integra…" [ref=f18e328]
+            - button "Delete conversation What are the three phases of the Icertis contract integra…" [ref=f18e329]
+          - listitem [ref=f18e333]:
+            - button "If the ServiceNow product sync fails with a duplicate ite…" [ref=f18e334]
+            - button "Delete conversation If the ServiceNow product sync fails with a duplicate ite…" [ref=f18e335]
+          - listitem [ref=f18e339]:
+            - button "How often does the ServiceNow request sync pull purchased…" [ref=f18e340]
+            - button "Delete conversation How often does the ServiceNow request sync pull purchased…" [ref=f18e341]
+          - listitem [ref=f18e345]:
+            - button "Which fields does the ServiceNow product sync send from C…" [ref=f18e346]
+            - button "Delete conversation Which fields does the ServiceNow product sync send from C…" [ref=f18e347]
+          - listitem [ref=f18e351]:
+            - button "Which fields does the ServiceNow product sync send from C…" [ref=f18e352]
+            - button "Delete conversation Which fields does the ServiceNow product sync send from C…" [ref=f18e353]
+    - main [ref=f18e357]:
+      - generic [ref=f18e358]:
+        - generic [ref=f18e400]:
+          - generic [ref=f18e402]:
+            - paragraph [ref=f18e403]: You asked
+            - heading "What fields does the ServiceNow integration send?" [level=2] [ref=f18e404]
+          - paragraph [ref=f18e449]: 20 passages retrieved · 10 sent to the model · 4 documents cited
+        - generic [ref=f18e407]:
+          - generic [ref=f18e450]:
+            - paragraph [ref=f18e451]: There are three ServiceNow integrations in the documentation, and each sends a different set of fields.
+            - heading "ServiceNow Product Sync" [level=2] [ref=f18e452]
+            - paragraph [ref=f18e453]:
+              - strong [ref=f18e454]: Fields sent to ServiceNow with every catalog item push
+              - button "Show source 1" [ref=f18e455] [cursor=pointer]: "1"
+              - text: ":"
+            - list [ref=f18e456]:
+              - listitem [ref=f18e457]:
+                - code [ref=f18e458]: sys_id
+                - text: ": the ServiceNow record identifier. ServiceNow populates it on first insert, and it is stored back on the Coupa item for later updates."
+              - listitem [ref=f18e459]:
+                - code [ref=f18e460]: u_coupa_item_id
+                - text: ": the Coupa item UUID, used as the correlation key for updates and the duplicate check."
+              - listitem [ref=f18e461]:
+                - code [ref=f18e462]: u_coupa_supplier_id
+                - text: ": the Coupa supplier UUID."
+              - listitem [ref=f18e463]:
+                - code [ref=f18e464]: name
+                - text: ": the item name as maintained in Coupa."
+              - listitem [ref=f18e465]:
+                - code [ref=f18e466]: short_description
+                - text: ": the first 160 characters of the Coupa item description."
+              - listitem [ref=f18e467]:
+                - code [ref=f18e468]: description
+                - text: ": the full item description, in plain text."
+              - listitem [ref=f18e469]:
+                - code [ref=f18e470]: catalog
+                - text: ": the target ServiceNow catalog, from"
+                - code [ref=f18e471]: snow_catalog_map.yaml
+                - text: .
+              - listitem [ref=f18e472]:
+                - code [ref=f18e473]: category
+                - text: ": the ServiceNow category sys_id, mapped from the Coupa commodity code."
+              - listitem [ref=f18e474]:
+                - code [ref=f18e475]: list_price
+                - text: ": a decimal, in the item's currency."
+              - listitem [ref=f18e476]:
+                - code [ref=f18e477]: currency
+                - text: ": ISO 4217, for example"
+                - code [ref=f18e478]: USD
+                - text: .
+              - listitem [ref=f18e479]:
+                - code [ref=f18e480]: unit_of_measure
+                - text: ": mapped from the Coupa UOM list to the ServiceNow choice list."
+              - listitem [ref=f18e481]:
+                - code [ref=f18e482]: manufacturer_part_number
+                - text: ": the supplier part number, where present."
+              - listitem [ref=f18e483]:
+                - code [ref=f18e484]: vendor
+                - text: ": the ServiceNow vendor sys_id, resolved from"
+                - code [ref=f18e485]: u_coupa_supplier_id
+                - text: .
+              - listitem [ref=f18e486]:
+                - code [ref=f18e487]: active
+                - text: ": a boolean that mirrors"
+                - code [ref=f18e488]: item_status
+                - text: .
+            - heading "ServiceNow Request Sync" [level=2] [ref=f18e489]
+            - paragraph [ref=f18e490]:
+              - strong [ref=f18e491]: Fields sent to Coupa on each requisition line
+              - button "Show source 2" [ref=f18e492] [cursor=pointer]: "2"
+              - text: ":"
+            - list [ref=f18e493]:
+              - listitem [ref=f18e494]:
+                - code [ref=f18e495]: u_snow_request_id
+                - text: ": the ServiceNow"
+                - code [ref=f18e496]: sys_id
+                - text: of the request item, stored on the Coupa requisition as the external reference.
+              - listitem [ref=f18e497]:
+                - code [ref=f18e498]: u_snow_request_number
+                - text: ": the human-readable ServiceNow number, for example"
+                - code [ref=f18e499]: RITM0042317
+                - text: .
+              - listitem [ref=f18e500]:
+                - code [ref=f18e501]: requested_for_email
+                - text: ": resolved to the Coupa requester."
+              - listitem [ref=f18e502]:
+                - code [ref=f18e503]: requested_by_email
+                - text: ": the person who raised the request, where different."
+              - listitem [ref=f18e504]:
+                - code [ref=f18e505]: coupa_item_id
+                - text: ": from the catalog item's"
+                - code [ref=f18e506]: u_coupa_item_id
+                - text: .
+              - listitem [ref=f18e507]:
+                - code [ref=f18e508]: quantity
+                - text: ": an integer, from the request item."
+              - listitem [ref=f18e509]:
+                - code [ref=f18e510]: unit_price
+          - button "Copy answer" [active] [ref=f18e511]:
+            - generic [ref=f18e515]: Copied
+          - generic [ref=f18e516]:
+            - heading "Sources" [level=3] [ref=f18e517]
+            - list [ref=f18e518]:
+              - listitem [ref=f18e519]:
+                - link "ServiceNow Product Sync" [ref=f18e520] [cursor=pointer]:
+                  - /url: https://sf-demo.service-now.com/kb_view.do?sysparm_article=KB0010001
+                - generic [ref=f18e521]: "[1] Fields sent to ServiceNow"
+              - listitem [ref=f18e523]:
+                - link "ServiceNow Request Sync" [ref=f18e524] [cursor=pointer]:
+                  - /url: https://sf-demo.service-now.com/kb_view.do?sysparm_article=KB0010002
+                - generic [ref=f18e525]:
+                  - generic [ref=f18e526]: "[2] Fields sent to Coupa"
+                  - generic [ref=f18e527]: · [9] Jobs
+                  - generic [ref=f18e528]: · [10]
+              - listitem [ref=f18e529]:
+                - link "ServiceNow Incident Sync" [ref=f18e530] [cursor=pointer]:
+                  - /url: https://sf-demo.service-now.com/kb_view.do?sysparm_article=KB0010050
+                - generic [ref=f18e531]:
+                  - generic [ref=f18e532]: "[3] What it sends"
+                  - generic [ref=f18e533]: · [4]
+                  - generic [ref=f18e534]: · [5] What it does not do
+              - listitem [ref=f18e535]:
+                - link "ServiceNow Integration Runbook" [ref=f18e536] [cursor=pointer]:
+                  - /url: https://sf-demo.service-now.com/kb_view.do?sysparm_article=KB0010003
+                - generic [ref=f18e537]:
+                  - text: "[6]"
+                  - generic [ref=f18e538]: · [7] Error codes
+                  - generic [ref=f18e539]: · [8] When to escalate
+      - generic [ref=f18e369]:
+        - list [ref=f18e370]:
+          - listitem [ref=f18e371]: Asking Coupa AWS Middleware docs
+        - generic [ref=f18e372]:
+          - button "Attach a document" [ref=f18e374]
+          - textbox "Ask a question" [ref=f18e377]:
+            - /placeholder: Ask about an integration, its fields, its jobs…
+          - button "Send" [disabled] [ref=f18e540]
+        - paragraph [ref=f18e382]: Knowledge Assistant is an AI chatbot and can make mistakes. Verify important information.
+    - complementary "Retrieved passages" [ref=f18e383]:
+      - generic [ref=f18e384]:
+        - generic [ref=f18e385]:
+          - heading "Where this answer came from" [level=2] [ref=f18e386]
+          - button "Hide" [expanded] [ref=f18e387]
+        - paragraph [ref=f18e390]: Ordered by rerank position. The score is vector similarity from retrieval, not the reranker’s judgement, so it does not decide what is sent.
+        - generic [ref=f18e391]:
+          - generic [ref=f18e392]: selected
+          - generic [ref=f18e394]: backfilled
+          - generic [ref=f18e396]: dropped
+      - generic [ref=f18e398]:
+        - button [ref=f18e544]:
+          - generic [ref=f18e545]: "1"
+          - generic [ref=f18e546]:
+            - generic [ref=f18e547]:
+              - generic "Top-ranked by the reranker" [ref=f18e548]: selected
+              - generic [ref=f18e549]: "[1]"
+              - generic "Vector similarity from retrieval" [ref=f18e550]: "0.864"
+            - generic [ref=f18e551]: ServiceNow Product Sync
+            - generic [ref=f18e552]: Fields sent to ServiceNow
+            - generic [ref=f18e553]: "Every catalog item push carries the following fields: - `sys_id` — the ServiceNow record identifier; populated by ServiceNow on first insert and stored back on the Coupa item for subsequent updates - `u_coupa_item_id` — the Coupa item UUID; the correlation key for every update and the field the duplicate check runs against - `u_coupa_supplier_id` — Coupa supplier UUID - `name` — item name as maintained in Coupa - `short_description` — first 160 characters of the Coupa item description - `description` — the full item description, plain text - `catalog` — target ServiceNow catalog, from `snow_catalog_map.yaml` - `category` — ServiceNow category sys_id, mapped from the Coupa commodity code - `list_price` — decimal, in the item's currency - `currency` — ISO 4217, for example `USD` - `unit_of_measure` — mapped from the Coupa UOM list to the ServiceNow choice list - `manufacturer_part_number` — supplier part number where present - `vendor` — ServiceNow vendor sys_id, resolved from `u_coupa_supplier_id` - `active` — boolean; mirrors `item_status`"
+        - button [ref=f18e554]:
+          - generic [ref=f18e555]: "2"
+          - generic [ref=f18e556]:
+            - generic [ref=f18e557]:
+              - generic "Top-ranked by the reranker" [ref=f18e558]: selected
+              - generic [ref=f18e559]: "[2]"
+              - generic "Vector similarity from retrieval" [ref=f18e560]: "0.844"
+            - generic [ref=f18e561]: ServiceNow Request Sync
+            - generic [ref=f18e562]: Fields sent to Coupa
+            - generic [ref=f18e563]: "Each pulled request creates a Coupa requisition line carrying: - `u_snow_request_id` — the ServiceNow `sys_id` of the request item; stored on the Coupa requisition as the external reference - `u_snow_request_number` — human-readable ServiceNow number, for example `RITM0042317` - `requested_for_email` — resolved to the Coupa requester - `requested_by_email` — the person who raised the request, where different - `coupa_item_id` — from the catalog item's `u_coupa_item_id` - `quantity` — integer, from the request item - `unit_price` — decimal; taken from Coupa's current item price, not from the ServiceNow record, so an out-of-date catalog price cannot flow back in - `currency` — ISO 4217 - `need_by_date` — ISO 8601 date, from the ServiceNow due date - `cost_centre` — mapped to a Coupa account - `delivery_location` — ServiceNow location mapped to a Coupa address code - `justification` — free text from the request"
+        - 'button "3 selected [3] 0.849 ServiceNow Incident Sync What it sends - On an incident state change, the sync posts `sys_id`, `short_description`, `severity`, `opened_at`, and `assignment_group` to the ServiceNow incident table." [ref=f18e564]':
+          - generic [ref=f18e565]: "3"
+          - generic [ref=f18e566]:
+            - generic [ref=f18e567]:
+              - generic "Top-ranked by the reranker" [ref=f18e568]: selected
+              - generic [ref=f18e569]: "[3]"
+              - generic "Vector similarity from retrieval" [ref=f18e570]: "0.849"
+            - generic [ref=f18e571]: ServiceNow Incident Sync
+            - generic [ref=f18e572]: What it sends
+            - generic [ref=f18e573]: "- On an incident state change, the sync posts `sys_id`, `short_description`, `severity`, `opened_at`, and `assignment_group` to the ServiceNow incident table."
+        - button "4 selected [4] 0.843 ServiceNow Incident Sync ServiceNow Incident Sync A separate, one-directional feed that mirrors Coupa middleware incidents into ServiceNow for reporting. It is unrelated to the product and request syncs, which move catalog and purchased-product data." [ref=f18e574]:
+          - generic [ref=f18e575]: "4"
+          - generic [ref=f18e576]:
+            - generic [ref=f18e577]:
+              - generic "Top-ranked by the reranker" [ref=f18e578]: selected
+              - generic [ref=f18e579]: "[4]"
+              - generic "Vector similarity from retrieval" [ref=f18e580]: "0.843"
+            - generic [ref=f18e581]: ServiceNow Incident Sync
+            - generic [ref=f18e582]: ServiceNow Incident Sync
+            - generic [ref=f18e583]: A separate, one-directional feed that mirrors Coupa middleware incidents into ServiceNow for reporting. It is unrelated to the product and request syncs, which move catalog and purchased-product data.
+        - 'button "5 selected [5] 0.842 ServiceNow Incident Sync What it does not do This feed carries no catalog data and no purchased-product data. It never writes `list_price` or supplier fields, and it holds no watermark table of its own." [ref=f18e584]':
+          - generic [ref=f18e585]: "5"
+          - generic [ref=f18e586]:
+            - generic [ref=f18e587]:
+              - generic "Top-ranked by the reranker" [ref=f18e588]: selected
+              - generic [ref=f18e589]: "[5]"
+              - generic "Vector similarity from retrieval" [ref=f18e590]: "0.842"
+            - generic [ref=f18e591]: ServiceNow Incident Sync
+            - generic [ref=f18e592]: What it does not do
+            - generic [ref=f18e593]: "This feed carries no catalog data and no purchased-product data. It never writes `list_price` or supplier fields, and it holds no watermark table of its own."
+        - button "6 selected [6] 0.874 ServiceNow Integration Runbook ServiceNow Integration Runbook Operational procedures for both ServiceNow integrations — the product sync pushing catalog content into ServiceNow, and the request sync pulling approved requests into Coupa. Field definitions live in the integration documents; this document covers what to do when a run fails." [ref=f18e594]:
+          - generic [ref=f18e595]: "6"
+          - generic [ref=f18e596]:
+            - generic [ref=f18e597]:
+              - generic "Top-ranked by the reranker" [ref=f18e598]: selected
+              - generic [ref=f18e599]: "[6]"
+              - generic "Vector similarity from retrieval" [ref=f18e600]: "0.874"
+            - generic [ref=f18e601]: ServiceNow Integration Runbook
+            - generic [ref=f18e602]: ServiceNow Integration Runbook
+            - generic [ref=f18e603]: Operational procedures for both ServiceNow integrations — the product sync pushing catalog content into ServiceNow, and the request sync pulling approved requests into Coupa. Field definitions live in the integration documents; this document covers what to do when a run fails.
+        - button [ref=f18e604]:
+          - generic [ref=f18e605]: "7"
+          - generic [ref=f18e606]:
+            - generic [ref=f18e607]:
+              - generic "A sibling section of a page already selected, added to keep the document whole" [ref=f18e608]: backfilled
+              - generic [ref=f18e609]: "[7]"
+              - generic "Vector similarity from retrieval" [ref=f18e610]: "0.849"
+            - generic [ref=f18e611]: ServiceNow Integration Runbook
+            - generic [ref=f18e612]: Error codes
+            - generic [ref=f18e613]: "Codes are emitted by both jobs and appear in the run summary and in CloudWatch logs under the log group `/aws/lambda/snow-sync`. - `SNOW-401` — authentication rejected. The ServiceNow integration user's credential has expired or been locked. No retry will succeed; rotate the credential in Secrets Manager and re-run. - `SNOW-409` — duplicate catalog item. ServiceNow already holds an item correlated to the same Coupa item identifier that the product sync matches on. Almost always caused by an item created manually in ServiceNow that was later mapped, or by a replay run against a batch that already succeeded. - `SNOW-422` — field validation failed. A mapped value is not in the target choice list; the unit of measure and category mappings are the usual culprits. The run summary names the offending field and value. - `SNOW-424` — unmapped cost centre. The request's cost centre has no entry in `snow_costcentre_map.yaml`, so no Coupa account can be chosen. The request is skipped, not failed. - `SNOW-429` — rate limited by ServiceNow. Handled automatically with backoff; only escalate if it persists beyond one hour. - `SNOW-503` — ServiceNow unavailable. The batch is left on the queue and retried; no action needed unless the outage exceeds the retry window."
+        - 'button "8 backfilled [8] 0.843 ServiceNow Integration Runbook When to escalate Page the Middleware Platform on-call through PagerDuty when any of the following hold: - `snow-product-dlq` or `snow-request-dlq` depth exceeds 50 messages - `SNOW-401` recurs after a credential rotation, which usually means the integration user has been disabled rather than expired - `snow-request-pull` has not completed successfully for two hours, since approved requests are accumulating with no visible sign to the requester - any `SNOW-409` where the colliding items are genuinely different products — this indicates a mapping fault that will keep recurring and needs the catalog team, not a replay" [ref=f18e614]':
+          - generic [ref=f18e615]: "8"
+          - generic [ref=f18e616]:
+            - generic [ref=f18e617]:
+              - generic "A sibling section of a page already selected, added to keep the document whole" [ref=f18e618]: backfilled
+              - generic [ref=f18e619]: "[8]"
+              - generic "Vector similarity from retrieval" [ref=f18e620]: "0.843"
+            - generic [ref=f18e621]: ServiceNow Integration Runbook
+            - generic [ref=f18e622]: When to escalate
+            - generic [ref=f18e623]: "Page the Middleware Platform on-call through PagerDuty when any of the following hold: - `snow-product-dlq` or `snow-request-dlq` depth exceeds 50 messages - `SNOW-401` recurs after a credential rotation, which usually means the integration user has been disabled rather than expired - `snow-request-pull` has not completed successfully for two hours, since approved requests are accumulating with no visible sign to the requester - any `SNOW-409` where the colliding items are genuinely different products — this indicates a mapping fault that will keep recurring and needs the catalog team, not a replay"
+        - 'button "9 backfilled [9] 0.832 ServiceNow Request Sync Jobs - `snow-request-pull` — every 10 minutes. Pulls newly approved request items and creates the matching Coupa requisitions. - `snow-request-status-push` — every 15 minutes. Pushes Coupa requisition and purchase order status back onto the originating ServiceNow request, so the requester sees progress without leaving ServiceNow. - `snow-request-reconcile` — daily at 04:10 UTC. Compares approved requests from the last seven days against created requisitions and reports any that never landed." [ref=f18e624]':
+          - generic [ref=f18e625]: "9"
+          - generic [ref=f18e626]:
+            - generic [ref=f18e627]:
+              - generic "A sibling section of a page already selected, added to keep the document whole" [ref=f18e628]: backfilled
+              - generic [ref=f18e629]: "[9]"
+              - generic "Vector similarity from retrieval" [ref=f18e630]: "0.832"
+            - generic [ref=f18e631]: ServiceNow Request Sync
+            - generic [ref=f18e632]: Jobs
+            - generic [ref=f18e633]: "- `snow-request-pull` — every 10 minutes. Pulls newly approved request items and creates the matching Coupa requisitions. - `snow-request-status-push` — every 15 minutes. Pushes Coupa requisition and purchase order status back onto the originating ServiceNow request, so the requester sees progress without leaving ServiceNow. - `snow-request-reconcile` — daily at 04:10 UTC. Compares approved requests from the last seven days against created requisitions and reports any that never landed."
+        - 'button "10 backfilled [10] 0.828 ServiceNow Request Sync ServiceNow Request Sync Pulls approved **ServiceNow** request items for purchased product into **Coupa**, so that a request raised and approved in ServiceNow becomes a requisition in Coupa without anyone rekeying it. This is the ServiceNow-to-Coupa direction; catalog content flowing the other way is handled by the ServiceNow Product Sync. Runs against `https://sf-demo.service-now.com` and the Coupa tenant `sf-demo.coupahost.com`." [ref=f18e634]':
+          - generic [ref=f18e635]: "10"
+          - generic [ref=f18e636]:
+            - generic [ref=f18e637]:
+              - generic "A sibling section of a page already selected, added to keep the document whole" [ref=f18e638]: backfilled
+              - generic [ref=f18e639]: "[10]"
+              - generic "Vector similarity from retrieval" [ref=f18e640]: "0.828"
+            - generic [ref=f18e641]: ServiceNow Request Sync
+            - generic [ref=f18e642]: ServiceNow Request Sync
+            - generic [ref=f18e643]: "Pulls approved **ServiceNow** request items for purchased product into **Coupa**, so that a request raised and approved in ServiceNow becomes a requisition in Coupa without anyone rekeying it. This is the ServiceNow-to-Coupa direction; catalog content flowing the other way is handled by the ServiceNow Product Sync. Runs against `https://sf-demo.service-now.com` and the Coupa tenant `sf-demo.coupahost.com`."
+        - paragraph [ref=f18e644]: Retrieved, not used (10)
+        - 'button "11 dropped 0.827 ServiceNow Request Sync What syncs A ServiceNow request item is pulled when **all** of the following hold: - `state` = `approved` — requests still in `requested` or `in_process` are ignored until approval completes - the requested catalog item carries a `u_coupa_item_id`, meaning it originated from the product sync - `requested_for` resolves to an active Coupa user by email - the request has a cost centre that maps to a Coupa account via `snow_costcentre_map.yaml` Requests for items that never came from Coupa are skipped: there is no Coupa item to requisition against. These are reported daily to the catalog team rather than failed, because they usually mean a catalog item was created directly in ServiceNow by mistake." [ref=f18e645]':
+          - generic [ref=f18e646]: "11"
+          - generic [ref=f18e647]:
+            - generic [ref=f18e648]:
+              - generic "Ranked below the cut" [ref=f18e649]: dropped
+              - generic "Vector similarity from retrieval" [ref=f18e650]: "0.827"
+            - generic [ref=f18e651]: ServiceNow Request Sync
+            - generic [ref=f18e652]: What syncs
+            - generic [ref=f18e653]: "A ServiceNow request item is pulled when **all** of the following hold: - `state` = `approved` — requests still in `requested` or `in_process` are ignored until approval completes - the requested catalog item carries a `u_coupa_item_id`, meaning it originated from the product sync - `requested_for` resolves to an active Coupa user by email - the request has a cost centre that maps to a Coupa account via `snow_costcentre_map.yaml` Requests for items that never came from Coupa are skipped: there is no Coupa item to requisition against. These are reported daily to the catalog team rather than failed, because they usually mean a catalog item was created directly in ServiceNow by mistake."
+        - 'button "12 dropped 0.827 ServiceNow Product Sync ServiceNow Product Sync Pushes purchasable product and catalog items from **Coupa** into the **ServiceNow** Service Catalog, so that requesters browsing ServiceNow see the same items, prices and suppliers that procurement maintains in Coupa. Runs against the Coupa tenant `sf-demo.coupahost.com` and the ServiceNow instance `https://sf-demo.service-now.com`. This is the Coupa-to-ServiceNow direction only. Request data flowing the other way is handled by the ServiceNow Request Sync." [ref=f18e654]':
+          - generic [ref=f18e655]: "12"
+          - generic [ref=f18e656]:
+            - generic [ref=f18e657]:
+              - generic "Ranked below the cut" [ref=f18e658]: dropped
+              - generic "Vector similarity from retrieval" [ref=f18e659]: "0.827"
+            - generic [ref=f18e660]: ServiceNow Product Sync
+            - generic [ref=f18e661]: ServiceNow Product Sync
+            - generic [ref=f18e662]: "Pushes purchasable product and catalog items from **Coupa** into the **ServiceNow** Service Catalog, so that requesters browsing ServiceNow see the same items, prices and suppliers that procurement maintains in Coupa. Runs against the Coupa tenant `sf-demo.coupahost.com` and the ServiceNow instance `https://sf-demo.service-now.com`. This is the Coupa-to-ServiceNow direction only. Request data flowing the other way is handled by the ServiceNow Request Sync."
+        - 'button "13 dropped 0.825 ServiceNow Product Sync Volume - 4,000–4,500 active catalog items in scope on a normal day - 60–120 item changes pushed per day by `snow-product-push` - The nightly full sweep compares all in-scope items and typically finds fewer than 10 drift corrections - A push that fails is retried three times with exponential backoff before it is written to the `snow-product-dlq` SQS queue" [ref=f18e663]':
+          - generic [ref=f18e664]: "13"
+          - generic [ref=f18e665]:
+            - generic [ref=f18e666]:
+              - generic "Ranked below the cut" [ref=f18e667]: dropped
+              - generic "Vector similarity from retrieval" [ref=f18e668]: "0.825"
+            - generic [ref=f18e669]: ServiceNow Product Sync
+            - generic [ref=f18e670]: Volume
+            - generic [ref=f18e671]: "- 4,000–4,500 active catalog items in scope on a normal day - 60–120 item changes pushed per day by `snow-product-push` - The nightly full sweep compares all in-scope items and typically finds fewer than 10 drift corrections - A push that fails is retried three times with exponential backoff before it is written to the `snow-product-dlq` SQS queue"
+        - 'button "14 dropped 0.824 ServiceNow Product Sync Jobs - `snow-product-push` — every 30 minutes. Pushes items created or changed since the last watermark. - `snow-product-full` — daily at 03:45 UTC. Full sweep of all in-scope items; catches anything missed when a webhook was dropped. - `snow-category-refresh` — daily at 03:15 UTC. Refreshes the commodity code to ServiceNow category mapping before the full sweep runs. `snow-product-push` holds a watermark per content group, so a failure in one group does not stall the others." [ref=f18e672]':
+          - generic [ref=f18e673]: "14"
+          - generic [ref=f18e674]:
+            - generic [ref=f18e675]:
+              - generic "Ranked below the cut" [ref=f18e676]: dropped
+              - generic "Vector similarity from retrieval" [ref=f18e677]: "0.824"
+            - generic [ref=f18e678]: ServiceNow Product Sync
+            - generic [ref=f18e679]: Jobs
+            - generic [ref=f18e680]: "- `snow-product-push` — every 30 minutes. Pushes items created or changed since the last watermark. - `snow-product-full` — daily at 03:45 UTC. Full sweep of all in-scope items; catches anything missed when a webhook was dropped. - `snow-category-refresh` — daily at 03:15 UTC. Refreshes the commodity code to ServiceNow category mapping before the full sweep runs. `snow-product-push` holds a watermark per content group, so a failure in one group does not stall the others."
+        - 'button "15 dropped 0.821 ServiceNow Product Sync What syncs An item is pushed when **all** of the following hold: - `item_status` = `active` in Coupa - the item belongs to a content group mapped in `snow_catalog_map.yaml` - the item has a supplier with a resolved ServiceNow `sys_id` - `list_price` is present and greater than zero Items that are inactive, unpriced, or belong to an unmapped content group are skipped and counted in the run summary. Deactivating an item in Coupa pushes an update setting `active` to `false` in ServiceNow; it does not delete the catalog item, because ServiceNow request history references it." [ref=f18e681]':
+          - generic [ref=f18e682]: "15"
+          - generic [ref=f18e683]:
+            - generic [ref=f18e684]:
+              - generic "Ranked below the cut" [ref=f18e685]: dropped
+              - generic "Vector similarity from retrieval" [ref=f18e686]: "0.821"
+            - generic [ref=f18e687]: ServiceNow Product Sync
+            - generic [ref=f18e688]: What syncs
+            - generic [ref=f18e689]: "An item is pushed when **all** of the following hold: - `item_status` = `active` in Coupa - the item belongs to a content group mapped in `snow_catalog_map.yaml` - the item has a supplier with a resolved ServiceNow `sys_id` - `list_price` is present and greater than zero Items that are inactive, unpriced, or belong to an unmapped content group are skipped and counted in the run summary. Deactivating an item in Coupa pushes an update setting `active` to `false` in ServiceNow; it does not delete the catalog item, because ServiceNow request history references it."
+        - 'button "16 dropped 0.820 ServiceNow Request Sync Volume - 300–500 approved request items pulled per day by `snow-request-pull` - 1,200–1,600 status updates pushed per day, since a single requisition generates several status transitions - Roughly 15 requests per day are skipped for an unmapped cost centre, which is the most common reason a requester reports that \"nothing happened\" - Failed pulls are retried three times, then land in `snow-request-dlq`" [ref=f18e690]':
+          - generic [ref=f18e691]: "16"
+          - generic [ref=f18e692]:
+            - generic [ref=f18e693]:
+              - generic "Ranked below the cut" [ref=f18e694]: dropped
+              - generic "Vector similarity from retrieval" [ref=f18e695]: "0.820"
+            - generic [ref=f18e696]: ServiceNow Request Sync
+            - generic [ref=f18e697]: Volume
+            - generic [ref=f18e698]: "- 300–500 approved request items pulled per day by `snow-request-pull` - 1,200–1,600 status updates pushed per day, since a single requisition generates several status transitions - Roughly 15 requests per day are skipped for an unmapped cost centre, which is the most common reason a requester reports that \"nothing happened\" - Failed pulls are retried three times, then land in `snow-request-dlq`"
+        - button [ref=f18e699]:
+          - generic [ref=f18e700]: "17"
+          - generic [ref=f18e701]:
+            - generic [ref=f18e702]:
+              - generic "Ranked below the cut" [ref=f18e703]: dropped
+              - generic "Vector similarity from retrieval" [ref=f18e704]: "0.813"
+            - generic [ref=f18e705]: ServiceNow Integration Runbook
+            - generic [ref=f18e706]: Replay procedure
+            - generic [ref=f18e707]: "Use this to re-run a batch after fixing the underlying cause. It is safe to replay a batch that partially succeeded: pushes are keyed on the correlation identifier and update rather than insert when a match already exists. 1. Find the failed batch identifier in the run summary, or take the message from `snow-product-dlq` or `snow-request-dlq`. 2. Confirm the cause is fixed. For a `SNOW-409`, first open the existing ServiceNow catalog item and confirm it is genuinely the same product — if it is a different product that collided, the mapping is wrong and replaying will not help. 3. Clear the stale entry from the sync watermark table `snow-sync-watermarks` for the affected content group. Replaying without clearing the watermark re-runs the batch but leaves the watermark ahead of it, so the next scheduled run skips the same records again. 4. Invoke the replay: `aws lambda invoke --function-name snow-sync-replay --payload '{\"batch\":\"<batch-id>\"}'`. 5. Confirm the run summary reports zero failures, then delete the DLQ message. Replaying the request sync creates no duplicate requisitions: the Coupa requisition carries the ServiceNow request identifier, and an existing match causes an update instead of a create."
+        - 'button "18 dropped 0.809 Expense Integration Middleware Fields - `expense_report_id`, `employee_id`, `total_amount`, `currency`, `expense_type`, `cost_center`, `receipt_count`." [ref=f18e708]':
+          - generic [ref=f18e709]: "18"
+          - generic [ref=f18e710]:
+            - generic [ref=f18e711]:
+              - generic "Ranked below the cut" [ref=f18e712]: dropped
+              - generic "Vector similarity from retrieval" [ref=f18e713]: "0.809"
+            - generic [ref=f18e714]: Expense Integration Middleware
+            - generic [ref=f18e715]: Fields
+            - generic [ref=f18e716]: "- `expense_report_id`, `employee_id`, `total_amount`, `currency`, `expense_type`, `cost_center`, `receipt_count`."
+        - button "19 dropped 0.806 Catalog Content Moderation Catalog Content Moderation Screens hosted-catalog item submissions for policy violations before they are published to buyers. Operates on catalog items but is not the ServiceNow product sync, which moves items to ServiceNow." [ref=f18e717]:
+          - generic [ref=f18e718]: "19"
+          - generic [ref=f18e719]:
+            - generic [ref=f18e720]:
+              - generic "Ranked below the cut" [ref=f18e721]: dropped
+              - generic "Vector similarity from retrieval" [ref=f18e722]: "0.806"
+            - generic [ref=f18e723]: Catalog Content Moderation
+            - generic [ref=f18e724]: Catalog Content Moderation
+            - generic [ref=f18e725]: Screens hosted-catalog item submissions for policy violations before they are published to buyers. Operates on catalog items but is not the ServiceNow product sync, which moves items to ServiceNow.
+        - button "20 dropped 0.801 Coupa AWS Middleware Architecture Coupa AWS Middleware Architecture How the three Coupa integrations — ServiceNow, Icertis and AVR — fit together on AWS. Each is independently deployed and independently failable; they share infrastructure but no runtime state, so an incident on one does not stop the others." [ref=f18e726]:
+          - generic [ref=f18e727]: "20"
+          - generic [ref=f18e728]:
+            - generic [ref=f18e729]:
+              - generic "Ranked below the cut" [ref=f18e730]: dropped
+              - generic "Vector similarity from retrieval" [ref=f18e731]: "0.801"
+            - generic [ref=f18e732]: Coupa AWS Middleware Architecture
+            - generic [ref=f18e733]: Coupa AWS Middleware Architecture
+            - generic [ref=f18e734]: How the three Coupa integrations — ServiceNow, Icertis and AVR — fit together on AWS. Each is independently deployed and independently failable; they share infrastructure but no runtime state, so an incident on one does not stop the others.

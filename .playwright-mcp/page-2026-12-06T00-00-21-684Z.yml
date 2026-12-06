@@ -1,0 +1,25 @@
+- dialog "Acceptable Use & Data Handling Notice" [ref=f2e3]:
+  - generic [ref=f2e4]:
+    - generic [ref=f2e8]:
+      - heading "Acceptable Use & Data Handling Notice" [level=2] [ref=f2e9]
+      - paragraph [ref=f2e10]: Please review before continuing
+    - generic [ref=f2e11]:
+      - paragraph [ref=f2e12]: "This assistant is provided for authorized business use. To protect our customers and comply with data-protection obligations, do not enter or upload any restricted data, including:"
+      - list [ref=f2e13]:
+        - listitem [ref=f2e14]:
+          - generic [ref=f2e15]: PCI
+          - generic [ref=f2e16]: Payment card data — card numbers, CVV, cardholder details.
+        - listitem [ref=f2e17]:
+          - generic [ref=f2e18]: PHI (HIPAA)
+          - generic [ref=f2e19]: Protected health information — diagnoses, treatment, insurance, medical records.
+        - listitem [ref=f2e20]:
+          - generic [ref=f2e21]: PII
+          - generic [ref=f2e22]: Personally identifiable information — names tied to SSNs, government IDs, financial accounts.
+        - listitem [ref=f2e23]:
+          - generic [ref=f2e24]: PI
+          - generic [ref=f2e25]: Personal information — any data that identifies or can be linked to an individual.
+      - paragraph [ref=f2e26]: Conversations may be logged and reviewed for quality, security, and compliance. Responses may be inaccurate — verify before relying on them for business decisions.
+      - generic [ref=f2e27]:
+        - checkbox "I understand and will not submit PCI, PHI, PII, or other personal or restricted information." [checked] [active] [ref=f2e28]
+        - generic [ref=f2e29]: I understand and will not submit PCI, PHI, PII, or other personal or restricted information.
+    - button "Accept & Continue" [ref=f2e31]
