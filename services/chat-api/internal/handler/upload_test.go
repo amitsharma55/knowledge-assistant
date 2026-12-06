@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"archive/zip"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -17,6 +18,17 @@ import (
 	"github.com/example/knowledge-assistant/internal/team"
 	"github.com/example/knowledge-assistant/services/chat-api/internal/middleware"
 )
+
+// docxOf wraps text in a minimal .docx, the shape the KB path accepts.
+func docxOf(t *testing.T, text string) string {
+	t.Helper()
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	w, _ := zw.Create("word/document.xml")
+	_, _ = w.Write([]byte(`<w:document><w:body><w:p><w:r><w:t>` + text + `</w:t></w:r></w:p></w:body></w:document>`))
+	_ = zw.Close()
+	return buf.String()
+}
 
 func multipartTxt(t *testing.T, field, filename, body, persist string) (*bytes.Buffer, string) {
 	t.Helper()
@@ -48,7 +60,7 @@ func TestUpload_Persist_CleanEnqueues(t *testing.T) {
 	store := review.NewMemoryStore()
 	h := &UploadHandler{Review: store, Detector: pii.NewRegexDetector(), Log: slog.Default()}
 	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, scopedUpload(t, "runbook.txt", "Resend the invoice from Coupa."))
+	h.ServeHTTP(rec, scopedUpload(t, "runbook.docx", docxOf(t, "Resend the invoice from Coupa.")))
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("code = %d body = %s", rec.Code, rec.Body.String())
@@ -67,7 +79,7 @@ func TestUpload_Persist_SensitiveBlocks(t *testing.T) {
 	store := review.NewMemoryStore()
 	h := &UploadHandler{Review: store, Detector: pii.NewRegexDetector(), Log: slog.Default()}
 	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, scopedUpload(t, "hr.txt", "Employee SSN 123-45-6789."))
+	h.ServeHTTP(rec, scopedUpload(t, "hr.docx", docxOf(t, "Employee SSN 123-45-6789.")))
 
 	if rec.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("code = %d, want 422; body = %s", rec.Code, rec.Body.String())
@@ -115,8 +127,8 @@ func scopedUploadWithNote(t *testing.T, note string) *http.Request {
 	t.Helper()
 	var buf bytes.Buffer
 	w := multipart.NewWriter(&buf)
-	fw, _ := w.CreateFormFile("file", "runbook.txt")
-	_, _ = fw.Write([]byte("Resend the invoice from Coupa."))
+	fw, _ := w.CreateFormFile("file", "runbook.docx")
+	_, _ = fw.Write([]byte(docxOf(t, "Resend the invoice from Coupa.")))
 	_ = w.WriteField("persist", "true")
 	_ = w.WriteField("note", note)
 	_ = w.Close()
@@ -151,5 +163,20 @@ func TestUpload_Persist_NoteTooLong400(t *testing.T) {
 	}
 	if list, _ := store.List(context.Background(), "coupa"); len(list) != 0 {
 		t.Fatalf("over-long note must not enqueue: %+v", list)
+	}
+}
+
+func TestUpload_Persist_OnlyPDFAndWord(t *testing.T) {
+	for _, name := range []string{"notes.md", "notes.txt", "sheet.xlsx"} {
+		store := review.NewMemoryStore()
+		h := &UploadHandler{Review: store, Detector: pii.NewRegexDetector(), Log: slog.Default()}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, scopedUpload(t, name, "Resend the invoice from Coupa."))
+		if rec.Code != http.StatusUnsupportedMediaType {
+			t.Fatalf("%s: code = %d, want 415", name, rec.Code)
+		}
+		if list, _ := store.List(context.Background(), "coupa"); len(list) != 0 {
+			t.Fatalf("%s: must not be queued", name)
+		}
 	}
 }

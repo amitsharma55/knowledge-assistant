@@ -110,6 +110,11 @@ func (h *UploadHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		resp.Chunks = len(chunks)
 	}
 
+	if persist && !kbFormat(hdr.Filename) {
+		http.Error(w, "the knowledge base accepts PDF or Word (.docx) files", http.StatusUnsupportedMediaType)
+		return
+	}
+
 	if persist {
 		// Persisting to the team knowledge base is gated: scan first, hard-block
 		// high-severity PII, and otherwise enqueue for human review. The document
@@ -186,4 +191,12 @@ func (h *UploadHandler) Mine(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(out)
+}
+
+// kbFormat limits knowledge-base submissions to the formats people author
+// documentation in. A chat attachment still takes anything extract reads;
+// spreadsheets in particular flatten into prose that retrieves poorly.
+func kbFormat(name string) bool {
+	n := strings.ToLower(name)
+	return strings.HasSuffix(n, ".pdf") || strings.HasSuffix(n, ".docx")
 }

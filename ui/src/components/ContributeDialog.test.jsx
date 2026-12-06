@@ -3,7 +3,7 @@ import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import ContributeDialog from './ContributeDialog.jsx';
 import * as api from '../api.js';
 
-const file = new File(['# Zebra'], 'zebra.md', { type: 'text/markdown' });
+const file = new File(['x'], 'zebra.docx');
 
 // jsdom has no showModal; the browser's native modal dialog is what traps
 // focus, makes the page inert and restores focus, so tests only assert the
@@ -41,7 +41,7 @@ describe('ContributeDialog', () => {
   it('accepts a dropped file', () => {
     open();
     fireEvent.drop(screen.getByText(/drop a file here/i), { dataTransfer: { files: [file] } });
-    expect(screen.getByText('zebra.md')).toBeTruthy();
+    expect(screen.getByText('zebra.docx')).toBeTruthy();
   });
 
   it('shows the PII refusal inline', async () => {
@@ -82,5 +82,11 @@ describe('ContributeDialog', () => {
     open({ onClose });
     fireEvent(screen.getByLabelText(/choose a file/i), new Event('cancel', { bubbles: true, cancelable: true }));
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('offers PDF and Word only', () => {
+    open();
+    expect(screen.getByLabelText(/choose a file/i).getAttribute('accept')).toBe('.pdf,.docx');
+    expect(screen.getByText('PDF or Word (.docx) · up to 25 MB')).toBeTruthy();
   });
 });

@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { uploadFile } from '../api.js';
 import { CloseIcon } from '../icons.jsx';
 
-const ACCEPT = '.pdf,.md,.txt,.markdown,.docx,.xlsx';
+// Matches the server's knowledge-base gate (upload.go kbFormat).
+const ACCEPT = '.pdf,.docx';
 
 // ContributeDialog adds a document to the team knowledge base. It replaces the composer's
 // "Save to KB" checkbox, which only counted if ticked before picking the file
@@ -84,7 +85,7 @@ export default function ContributeDialog({ team, teamLabel, onClose }) {
           ) : (
             <span className="text-sm text-ink-2">
               Drop a file here or <span className="underline">browse</span>
-              <span className="block text-xs text-ink-3 mt-1">PDF, Word, Excel, Markdown or text · up to 25 MB</span>
+              <span className="block text-xs text-ink-3 mt-1">PDF or Word (.docx) · up to 25 MB</span>
             </span>
           )}
         </label>
