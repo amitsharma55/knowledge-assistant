@@ -13,8 +13,7 @@ export default function TopBar({ title, onNewChat, teams, team, onTeamChange, st
           value={team ?? ''}
           onChange={e => onTeamChange(e.target.value)}
           /* Only streaming locks this: switching teams mid-answer would leave
-             the retrieved chunks scoped to a team the user has left. An upload
-             has no such conflict, so it no longer disables the switcher. */
+             the retrieved chunks scoped to a team the user has left. */
           disabled={streaming}
           className="text-sm border border-rule-2 rounded-md px-2 py-1.5 bg-surface disabled:opacity-50 disabled:cursor-not-allowed">
           {teams.length === 0 && <option value="">No teams</option>}

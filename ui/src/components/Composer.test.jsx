@@ -6,7 +6,12 @@ afterEach(cleanup);
 
 describe('Composer', () => {
   it('says which team the question goes to', () => {
-    render(<Composer onSend={() => {}} onUpload={() => {}} onStop={() => {}} uploads={[]} teamLabel="Coupa" />);
+    render(<Composer onSend={() => {}} onStop={() => {}} teamLabel="Coupa" />);
     expect(screen.getByText('Asking Coupa docs')).toBeTruthy();
+  });
+
+  it('has no attach button; documents go through Add to knowledge base', () => {
+    render(<Composer onSend={() => {}} onStop={() => {}} teamLabel="Coupa" />);
+    expect(screen.queryByRole('button', { name: /attach/i })).toBeNull();
   });
 });

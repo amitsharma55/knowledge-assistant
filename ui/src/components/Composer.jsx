@@ -1,9 +1,8 @@
-import { useRef, useState } from 'react';
-import { PaperclipIcon, SendIcon, StopIcon, CloseIcon } from '../icons.jsx';
+import { useState } from 'react';
+import { SendIcon, StopIcon } from '../icons.jsx';
 
-export default function Composer({ onSend, onUpload, onStop, streaming, uploading, disabled, uploads, onRemoveUpload, teamLabel }) {
+export default function Composer({ onSend, onStop, streaming, disabled, teamLabel }) {
   const [text, setText] = useState('');
-  const fileRef = useRef();
 
   function submit() {
     const t = text.trim();
@@ -16,47 +15,12 @@ export default function Composer({ onSend, onUpload, onStop, streaming, uploadin
     <div className="border-t border-rule bg-surface p-3">
       {/* The team decides which documents are searched, and it is otherwise
           only visible in the top bar's switcher. */}
-      <ul className="flex flex-wrap items-center gap-2 mb-2">
-        {teamLabel && (
-          <li className="px-2 py-1 text-xs rounded-full border border-rule-2 text-ink-2">
-            Asking {teamLabel} docs
-          </li>
-        )}
-        {uploads.map(u => (
-          <li key={u.uploadId} className="inline-flex items-center gap-1 px-2 py-1 text-xs rounded-full bg-info-bg text-info border border-info-bg">
-            {u.filename} · {u.chunks} chunks
-            <button
-              onClick={() => onRemoveUpload(u.uploadId)}
-              aria-label={`Remove ${u.filename}`}
-              className="text-info hover:text-info p-0.5">
-              <CloseIcon className="w-3 h-3" />
-            </button>
-          </li>
-        ))}
-      </ul>
+      {teamLabel && (
+        <p className="inline-block mb-2 px-2 py-1 text-xs rounded-full border border-rule-2 text-ink-2">
+          Asking {teamLabel} docs
+        </p>
+      )}
       <div className="flex items-end gap-2">
-        <div className="flex flex-col gap-1 items-center">
-          <input
-            ref={fileRef}
-            type="file"
-            accept=".pdf,.md,.txt,.markdown,.docx,.xlsx"
-            className="hidden"
-            onChange={e => {
-              const f = e.target.files?.[0];
-              e.target.value = '';
-              if (f) onUpload(f);
-            }}
-          />
-          <button
-            aria-label="Attach a document"
-            onClick={() => fileRef.current?.click()}
-            disabled={uploading || disabled}
-            className="w-9 h-9 flex items-center justify-center rounded-md border border-rule-2 text-ink-2 hover:bg-surface-2 disabled:opacity-50 disabled:cursor-not-allowed">
-            {uploading
-              ? <span className="w-3.5 h-3.5 rounded-full border-2 border-rule-2 border-t-ink-3 animate-spin" />
-              : <PaperclipIcon />}
-          </button>
-        </div>
         <textarea
           value={text}
           onChange={e => setText(e.target.value)}

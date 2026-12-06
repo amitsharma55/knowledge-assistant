@@ -9,7 +9,7 @@ import ContributeDialog from './components/ContributeDialog.jsx';
 import ErrorBanner from './components/ErrorBanner.jsx';
 import DisclaimerGate from './components/DisclaimerGate.jsx';
 import { citationTargets, groupCitations } from './citations.js';
-import { listTeams, listChats, getMessages, deleteChat, uploadFile, streamChat } from './api.js';
+import { listTeams, listChats, getMessages, deleteChat, streamChat } from './api.js';
 import { uuid } from './uuid.js';
 
 export default function App() {
@@ -18,15 +18,12 @@ export default function App() {
   const [chats, setChats] = useState([]);
   const [currentChatId, setCurrentChatId] = useState(null);
   const [messages, setMessages] = useState([]);
-  const [uploads, setUploads] = useState([]);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [contributeOpen, setContributeOpen] = useState(false);
-  // Three states that used to share one `busy` flag. Conflating them meant an
-  // upload put a streaming cursor on the last answer and locked the team
-  // switcher, and streaming locked the textarea so the next question could not
-  // be drafted while the current one arrived.
+  // Two states that used to share one `busy` flag with uploads. Conflating them
+  // locked the textarea while streaming, so the next question could not be
+  // drafted while the current one arrived.
   const [streaming, setStreaming] = useState(false);
-  const [uploading, setUploading] = useState(false);
   const [retrieving, setRetrieving] = useState(false);
   const [error, setError] = useState(null);
   const [retrieval, setRetrieval] = useState([]);
@@ -89,7 +86,6 @@ export default function App() {
     stop();
     setCurrentChatId(null);
     setMessages([]);
-    setUploads([]);
     setRetrieval([]);
     setSuggestions([]);
     setError(null);
@@ -106,23 +102,6 @@ export default function App() {
     }
     if (id === currentChatId) newChat();
     refreshChats();
-  }
-
-  async function onUpload(file) {
-    setUploading(true);
-    setError(null);
-    try {
-      const info = await uploadFile(file, sessionId.current, false, team);
-      setUploads(u => [...u, info]);
-    } catch (e) {
-      // A 422 (e.g. a scanned PDF with no text) carries a user-facing message;
-      // show it as-is rather than wrapping it in a generic attach failure.
-      setError(e.status === 422
-        ? e.message
-        : `Could not attach ${file.name}. ${e.message || 'The upload failed.'}`);
-    } finally {
-      setUploading(false);
-    }
   }
 
   // stop aborts an in-flight answer. Whatever tokens already arrived stay on
@@ -288,13 +267,9 @@ export default function App() {
           )}
           <Composer
             onSend={send}
-            onUpload={onUpload}
             onStop={stop}
             streaming={streaming}
-            uploading={uploading}
             disabled={!team}
-            uploads={uploads}
-            onRemoveUpload={id => setUploads(u => u.filter(x => x.uploadId !== id))}
             teamLabel={team ? teamDisplayName(team) : null}
           />
           </>
