@@ -19,6 +19,9 @@
   --color-accent-edge: #D9A93F;
   --color-good: #1B6B4F;
   --color-good-bg: #E2F0EA;
+  /* Errors and rejections. Was referenced as text-danger but never defined,
+     so those messages rendered uncoloured. 6.6:1 on surface, 5.7:1 on paper. */
+  --color-danger: #B42318;
   --color-info: #23558F;
   --color-info-bg: #E3ECF7;
   --color-mute: #697280;

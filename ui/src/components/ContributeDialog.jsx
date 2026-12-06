@@ -3,7 +3,7 @@ import { listMyUploads, uploadFile } from '../api.js';
 import { CloseIcon } from '../icons.jsx';
 
 const ACCEPT = '.pdf,.md,.txt,.markdown,.docx,.xlsx';
-const statusClass = { pending: 'text-ink-3', approved: 'text-emerald-700', rejected: 'text-danger' };
+const statusClass = { pending: 'text-ink-3', approved: 'text-good', rejected: 'text-danger' };
 
 // ContributeDialog is the one place to add a document to the team knowledge
 // base and see what happened to past submissions. It replaces the composer's
@@ -25,7 +25,13 @@ export default function ContributeDialog({ team, teamLabel, onClose }) {
   }, [team]);
 
   useEffect(() => { refresh(); }, [refresh]);
-  useEffect(() => { dialogRef.current?.focus(); }, []);
+  // A native modal dialog traps focus and makes the rest of the page inert;
+  // focus goes back to whatever opened it, since unmounting skips close().
+  useEffect(() => {
+    const opener = document.activeElement;
+    dialogRef.current?.showModal();
+    return () => opener?.focus?.();
+  }, []);
 
   function pick(f) {
     if (!f) return;
@@ -52,16 +58,13 @@ export default function ContributeDialog({ team, teamLabel, onClose }) {
 
   const btn = 'text-sm px-3 py-1.5 rounded-md border border-rule-2 disabled:opacity-50 disabled:cursor-not-allowed';
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/30 p-4" onClick={onClose}>
-      <div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="contribute-title"
-        tabIndex={-1}
-        onClick={e => e.stopPropagation()}
-        onKeyDown={e => { if (e.key === 'Escape') onClose(); }}
-        className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-lg bg-paper shadow-xl p-5 outline-none">
+    <dialog
+      ref={dialogRef}
+      aria-labelledby="contribute-title"
+      onCancel={e => { e.preventDefault(); onClose(); }}
+      onClick={e => { if (e.target === dialogRef.current) onClose(); }}
+      className="m-auto w-full max-w-lg max-h-[90vh] rounded-lg bg-surface shadow-xl p-0 backdrop:bg-black/30">
+      <div className="p-5">
         <div className="flex items-start justify-between mb-3">
           <h2 id="contribute-title" className="text-base font-semibold text-ink">
             Add to {teamLabel} knowledge base
@@ -75,7 +78,8 @@ export default function ContributeDialog({ team, teamLabel, onClose }) {
           onDragOver={e => { e.preventDefault(); setDragging(true); }}
           onDragLeave={() => setDragging(false)}
           onDrop={e => { e.preventDefault(); setDragging(false); pick(e.dataTransfer.files?.[0]); }}
-          className={`block rounded-md border-2 border-dashed p-5 text-center cursor-pointer ${dragging ? 'border-accent-edge bg-surface-2' : 'border-rule-2'}`}>
+          /* The input is visually hidden, so its keyboard focus is shown on the zone. */
+          className={`block rounded-md border-2 border-dashed p-5 text-center cursor-pointer focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent ${dragging ? 'border-accent bg-surface-2' : 'border-rule-2'}`}>
           <input
             type="file"
             accept={ACCEPT}
@@ -103,16 +107,16 @@ export default function ContributeDialog({ team, teamLabel, onClose }) {
           rows={2}
           onChange={e => setNote(e.target.value)}
           placeholder="e.g. How to replay a stuck Zebra invoice and the daily cut-off"
-          className="w-full text-sm px-2 py-1.5 rounded-md border border-rule-2 bg-paper text-ink resize-none"
+          className="w-full text-sm px-2 py-1.5 rounded-md border border-rule-2 bg-surface text-ink resize-none"
         />
 
-        <p className="text-xs text-amber-700 mt-3">
+        <p className="text-xs text-accent mt-3">
           Don't include SSNs, card numbers, bank details or other personal information.
         </p>
         <p className="text-xs text-ink-3">An admin reviews it before your team can ask about it.</p>
 
         {error && <p role="alert" className="text-sm text-danger mt-3">{error}</p>}
-        {sent && <p role="status" className="text-sm text-emerald-700 mt-3">{sent} sent for review.</p>}
+        {sent && <p role="status" className="text-sm text-good mt-3">{sent} sent for review.</p>}
 
         <div className="flex justify-end gap-2 mt-4">
           <button onClick={onClose} className={`${btn} text-ink-2 hover:bg-surface-2`}>Cancel</button>
@@ -141,6 +145,6 @@ export default function ContributeDialog({ team, teamLabel, onClose }) {
           </ul>
         )}
       </div>
-    </div>
+    </dialog>
   );
 }

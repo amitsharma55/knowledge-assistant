@@ -110,14 +110,14 @@ function ReviewRow({ item: it, team, busy, onApprove, onReject }) {
           {it.filename}
           <span className="text-ink-3"> · {it.uploader}</span>
           {it.findings?.length ? (
-            <span className="text-amber-700"> · {it.findings.length} flag{it.findings.length === 1 ? '' : 's'}</span>
+            <span className="text-accent"> · {it.findings.length} flag{it.findings.length === 1 ? '' : 's'}</span>
           ) : null}
         </span>
         <span className="flex gap-2 shrink-0">
           <button onClick={togglePreview} aria-expanded={open} className={`${btn} text-ink-2`}>
             Preview
           </button>
-          <button disabled={busy} onClick={onApprove} className={`${btn} text-emerald-700`}>
+          <button disabled={busy} onClick={onApprove} className={`${btn} text-good`}>
             Approve
           </button>
           <button disabled={busy} onClick={() => setRejecting(true)} className={`${btn} text-danger`}>

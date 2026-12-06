@@ -5,7 +5,12 @@ import * as api from '../api.js';
 
 const file = new File(['# Zebra'], 'zebra.md', { type: 'text/markdown' });
 
+// jsdom has no showModal; the browser's native modal dialog is what traps
+// focus, makes the page inert and restores focus, so tests only assert the
+// component asks for a modal and reacts to the dialog's cancel/close events.
 beforeEach(() => {
+  HTMLDialogElement.prototype.showModal = vi.fn(function () { this.open = true; });
+  HTMLDialogElement.prototype.close = vi.fn(function () { this.open = false; this.dispatchEvent(new Event('close')); });
   vi.spyOn(api, 'listMyUploads').mockResolvedValue([
     { id: 'a', filename: 'old.pdf', status: 'rejected', reason: 'dup', createdAt: '2026-12-04T10:00:00Z' },
   ]);
@@ -58,11 +63,21 @@ describe('ContributeDialog', () => {
     await screen.findByText(/contains an SSN; redact it/);
   });
 
-  it('closes on Escape and on Cancel', () => {
+  it('opens as a native modal so focus is trapped and the page is inert', () => {
+    open();
+    expect(HTMLDialogElement.prototype.showModal).toHaveBeenCalled();
+  });
+
+  it('closes on Escape (dialog cancel) and on Cancel', () => {
     const onClose = vi.fn();
     open({ onClose });
-    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    fireEvent(screen.getByRole('dialog'), new Event('cancel', { cancelable: true }));
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows a focus ring on the drop zone when the hidden file input has focus', () => {
+    open();
+    expect(screen.getByLabelText(/choose a file/i).closest('label').className).toMatch(/focus-within:outline/);
   });
 });
