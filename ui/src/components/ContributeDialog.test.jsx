@@ -74,4 +74,13 @@ describe('ContributeDialog', () => {
     open();
     expect(screen.queryByText(/your submissions/i)).toBeNull();
   });
+
+  // Cancelling the browser's file picker fires a bubbling "cancel" on the
+  // file input; it reached the dialog's Escape handler and closed it.
+  it('stays open when the file picker is cancelled', () => {
+    const onClose = vi.fn();
+    open({ onClose });
+    fireEvent(screen.getByLabelText(/choose a file/i), new Event('cancel', { bubbles: true, cancelable: true }));
+    expect(onClose).not.toHaveBeenCalled();
+  });
 });

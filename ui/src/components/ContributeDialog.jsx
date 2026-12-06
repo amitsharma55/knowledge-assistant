@@ -51,7 +51,9 @@ export default function ContributeDialog({ team, teamLabel, onClose }) {
     <dialog
       ref={dialogRef}
       aria-labelledby="contribute-title"
-      onCancel={e => { e.preventDefault(); onClose(); }}
+      // Only the dialog's own cancel (Escape) closes it: cancelling the file
+      // picker fires a bubbling "cancel" on the input that lands here too.
+      onCancel={e => { if (e.target !== dialogRef.current) return; e.preventDefault(); onClose(); }}
       onClick={e => { if (e.target === dialogRef.current) onClose(); }}
       className="m-auto w-full max-w-lg max-h-[90vh] rounded-lg bg-surface shadow-xl p-0 backdrop:bg-black/30">
       <div className="p-5">
