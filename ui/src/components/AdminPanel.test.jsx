@@ -5,7 +5,7 @@ import * as api from '../api.js';
 
 beforeEach(() => {
   vi.spyOn(api, 'listPending').mockResolvedValue([
-    { id: 'x', filename: 'policy.pdf', uploader: 'dev@example.com', findings: [] },
+    { id: 'x', filename: 'policy.pdf', uploader: 'dev@example.com', findings: [], note: 'Zebra replay steps' },
   ]);
   vi.spyOn(api, 'approvePending').mockResolvedValue();
   vi.spyOn(api, 'rejectPending').mockResolvedValue();
@@ -42,5 +42,10 @@ describe('AdminPanel', () => {
     fireEvent.change(screen.getByLabelText(/reason/i), { target: { value: 'dup' } });
     fireEvent.click(screen.getByText('Confirm reject'));
     await waitFor(() => expect(api.rejectPending).toHaveBeenCalledWith('x', 'coupa', 'dup'));
+  });
+
+  it('shows the uploader\'s note', async () => {
+    render(<AdminPanel team="coupa" />);
+    await screen.findByText(/Zebra replay steps/);
   });
 });

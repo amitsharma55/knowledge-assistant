@@ -113,6 +113,18 @@ describe('review queue additions', () => {
   });
 });
 
+describe('uploadFile', () => {
+  it('sends the reviewer note with a KB submission', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ status: 'pending_review' }) });
+    vi.stubGlobal('fetch', fetchMock);
+    const { uploadFile } = await import('./api');
+    await uploadFile(new Blob(['x']), '', true, 'coupa', 'Zebra steps');
+    const fd = fetchMock.mock.calls[0][1].body;
+    expect(fd.get('persist')).toBe('true');
+    expect(fd.get('note')).toBe('Zebra steps');
+  });
+});
+
 describe('getUsage', () => {
   it('sends only the params that are set, with the team header', async () => {
     const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ enabled: false }) });

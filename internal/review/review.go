@@ -41,6 +41,7 @@ type Item struct {
 	Status    Status        `json:"status"`
 	Bytes     int           `json:"bytes"`
 	CreatedAt time.Time     `json:"createdAt"`
+	Note      string        `json:"note,omitempty"` // uploader's "what should this answer", for the reviewer
 	Reason    string        `json:"reason,omitempty"`
 	DecidedAt time.Time     `json:"decidedAt,omitzero"`
 }

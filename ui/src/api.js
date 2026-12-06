@@ -23,11 +23,12 @@ export async function deleteChat(chatId, team) {
   if (!res.ok) throw new Error('delete chat failed');
 }
 
-export async function uploadFile(file, sessionId, persist, team) {
+export async function uploadFile(file, sessionId, persist, team, note = '') {
   const fd = new FormData();
   fd.append('file', file);
   fd.append('sessionId', sessionId);
   fd.append('persist', persist ? 'true' : 'false');
+  if (note) fd.append('note', note);
   const res = await fetch('/v1/uploads', { method: 'POST', headers: headers(team), body: fd });
   if (!res.ok) {
     // 422 means the PII gate rejected the document; carry the status so the UI

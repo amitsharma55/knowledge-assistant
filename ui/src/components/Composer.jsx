@@ -3,7 +3,6 @@ import { PaperclipIcon, SendIcon, StopIcon, CloseIcon } from '../icons.jsx';
 
 export default function Composer({ onSend, onUpload, onStop, streaming, uploading, disabled, uploads, onRemoveUpload }) {
   const [text, setText] = useState('');
-  const [persist, setPersist] = useState(false);
   const fileRef = useRef();
 
   function submit() {
@@ -19,7 +18,7 @@ export default function Composer({ onSend, onUpload, onStop, streaming, uploadin
         <ul className="flex flex-wrap gap-2 mb-2">
           {uploads.map(u => (
             <li key={u.uploadId} className="inline-flex items-center gap-1 px-2 py-1 text-xs rounded-full bg-info-bg text-info border border-info-bg">
-              {u.filename} · {u.chunks} chunks{u.status === 'pending_review' ? ' · sent for review' : ''}
+              {u.filename} · {u.chunks} chunks
               <button
                 onClick={() => onRemoveUpload(u.uploadId)}
                 aria-label={`Remove ${u.filename}`}
@@ -40,7 +39,7 @@ export default function Composer({ onSend, onUpload, onStop, streaming, uploadin
             onChange={e => {
               const f = e.target.files?.[0];
               e.target.value = '';
-              if (f) onUpload(f, persist);
+              if (f) onUpload(f);
             }}
           />
           <button
@@ -52,20 +51,6 @@ export default function Composer({ onSend, onUpload, onStop, streaming, uploadin
               ? <span className="w-3.5 h-3.5 rounded-full border-2 border-rule-2 border-t-ink-3 animate-spin" />
               : <PaperclipIcon />}
           </button>
-          <label className="flex items-center gap-1 text-[11px] text-ink-2 whitespace-nowrap">
-            <input
-              type="checkbox"
-              checked={persist}
-              onChange={e => setPersist(e.target.checked)}
-              className="w-3 h-3"
-            />
-            Save to KB
-          </label>
-          {persist && (
-            <p className="text-[10px] leading-tight text-ink-3 max-w-[7rem] text-center">
-              Don't upload sensitive personal info (SSNs, card numbers).
-            </p>
-          )}
         </div>
         <textarea
           value={text}

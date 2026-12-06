@@ -43,6 +43,11 @@ func (h *UploadHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	sessionID := r.FormValue("sessionId")
 	persist := r.FormValue("persist") == "true"
+	note := strings.TrimSpace(r.FormValue("note"))
+	if len([]rune(note)) > maxReasonLen {
+		http.Error(w, "note must be at most 500 characters", http.StatusBadRequest)
+		return
+	}
 	if sessionID == "" && !persist {
 		http.Error(w, "sessionId required unless persist=true", http.StatusBadRequest)
 		return
@@ -120,6 +125,7 @@ func (h *UploadHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			Team:     scope.Team().Slug(),
 			Uploader: uid,
 			Filename: hdr.Filename,
+			Note:     note,
 			Text:     text,
 			Findings: findings, // low-severity only reaches here
 			Bytes:    len(data),

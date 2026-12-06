@@ -5,6 +5,7 @@ import Thread from './components/Thread.jsx';
 import Composer from './components/Composer.jsx';
 import ContextPanel from './components/ContextPanel.jsx';
 import AdminPanel from './components/AdminPanel.jsx';
+import ContributeDialog from './components/ContributeDialog.jsx';
 import ErrorBanner from './components/ErrorBanner.jsx';
 import DisclaimerGate from './components/DisclaimerGate.jsx';
 import { citationTargets, groupCitations } from './citations.js';
@@ -19,6 +20,7 @@ export default function App() {
   const [messages, setMessages] = useState([]);
   const [uploads, setUploads] = useState([]);
   const [reviewOpen, setReviewOpen] = useState(false);
+  const [contributeOpen, setContributeOpen] = useState(false);
   // Three states that used to share one `busy` flag. Conflating them meant an
   // upload put a streaming cursor on the last answer and locked the team
   // switcher, and streaming locked the textarea so the next question could not
@@ -106,15 +108,15 @@ export default function App() {
     refreshChats();
   }
 
-  async function onUpload(file, persist) {
+  async function onUpload(file) {
     setUploading(true);
     setError(null);
     try {
-      const info = await uploadFile(file, sessionId.current, persist, team);
+      const info = await uploadFile(file, sessionId.current, false, team);
       setUploads(u => [...u, info]);
     } catch (e) {
-      // The PII gate returns 422 with a user-facing message; show it as-is
-      // rather than wrapping it in a generic attach failure.
+      // A 422 (e.g. a scanned PDF with no text) carries a user-facing message;
+      // show it as-is rather than wrapping it in a generic attach failure.
       setError(e.status === 422
         ? e.message
         : `Could not attach ${file.name}. ${e.message || 'The upload failed.'}`);
@@ -255,7 +257,7 @@ export default function App() {
           currentChatId={currentChatId}
           onSelect={setCurrentChatId}
           onDelete={onDelete}
-          team={team}
+          onContribute={() => setContributeOpen(true)}
         />
         <main className="flex-1 flex flex-col min-w-0">
           {reviewOpen ? (
@@ -307,6 +309,13 @@ export default function App() {
           citedNumbers={citedNumbers}
         />
       </div>
+      {contributeOpen && (
+        <ContributeDialog
+          team={team}
+          teamLabel={teams.find(t => t.slug === team)?.displayName || team}
+          onClose={() => setContributeOpen(false)}
+        />
+      )}
     </div>
   );
 }

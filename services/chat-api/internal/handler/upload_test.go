@@ -8,6 +8,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -107,5 +108,48 @@ func TestUpload_Mine_FiltersByUploader(t *testing.T) {
 	}
 	if _, leaked := got[0]["uploader"]; leaked {
 		t.Fatalf("response carries fields beyond the documented shape: %v", got[0])
+	}
+}
+
+func scopedUploadWithNote(t *testing.T, note string) *http.Request {
+	t.Helper()
+	var buf bytes.Buffer
+	w := multipart.NewWriter(&buf)
+	fw, _ := w.CreateFormFile("file", "runbook.txt")
+	_, _ = fw.Write([]byte("Resend the invoice from Coupa."))
+	_ = w.WriteField("persist", "true")
+	_ = w.WriteField("note", note)
+	_ = w.Close()
+	reg := team.NewRegistry(team.DefaultInfos())
+	coupa, _ := reg.Parse("coupa")
+	req := httptest.NewRequest(http.MethodPost, "/v1/uploads", &buf)
+	req.Header.Set("Content-Type", w.FormDataContentType())
+	return req.WithContext(middleware.ContextWithScopeForTest(req.Context(), coupa, "dev@example.com"))
+}
+
+func TestUpload_Persist_CarriesNoteToReviewer(t *testing.T) {
+	store := review.NewMemoryStore()
+	h := &UploadHandler{Review: store, Detector: pii.NewRegexDetector(), Log: slog.Default()}
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, scopedUploadWithNote(t, "  Zebra replay steps  "))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("code = %d body = %s", rec.Code, rec.Body.String())
+	}
+	list, _ := store.List(context.Background(), "coupa")
+	if len(list) != 1 || list[0].Note != "Zebra replay steps" {
+		t.Fatalf("note not stored (trimmed): %+v", list)
+	}
+}
+
+func TestUpload_Persist_NoteTooLong400(t *testing.T) {
+	store := review.NewMemoryStore()
+	h := &UploadHandler{Review: store, Detector: pii.NewRegexDetector(), Log: slog.Default()}
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, scopedUploadWithNote(t, strings.Repeat("x", 501)))
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("code = %d, want 400", rec.Code)
+	}
+	if list, _ := store.List(context.Background(), "coupa"); len(list) != 0 {
+		t.Fatalf("over-long note must not enqueue: %+v", list)
 	}
 }
