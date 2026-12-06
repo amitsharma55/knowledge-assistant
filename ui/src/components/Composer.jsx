@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { PaperclipIcon, SendIcon, StopIcon, CloseIcon } from '../icons.jsx';
 
-export default function Composer({ onSend, onUpload, onStop, streaming, uploading, disabled, uploads, onRemoveUpload }) {
+export default function Composer({ onSend, onUpload, onStop, streaming, uploading, disabled, uploads, onRemoveUpload, teamLabel }) {
   const [text, setText] = useState('');
   const fileRef = useRef();
 
@@ -14,21 +14,26 @@ export default function Composer({ onSend, onUpload, onStop, streaming, uploadin
 
   return (
     <div className="border-t border-rule bg-surface p-3">
-      {uploads.length > 0 && (
-        <ul className="flex flex-wrap gap-2 mb-2">
-          {uploads.map(u => (
-            <li key={u.uploadId} className="inline-flex items-center gap-1 px-2 py-1 text-xs rounded-full bg-info-bg text-info border border-info-bg">
-              {u.filename} · {u.chunks} chunks
-              <button
-                onClick={() => onRemoveUpload(u.uploadId)}
-                aria-label={`Remove ${u.filename}`}
-                className="text-info hover:text-info p-0.5">
-                <CloseIcon className="w-3 h-3" />
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+      {/* The team decides which documents are searched, and it is otherwise
+          only visible in the top bar's switcher. */}
+      <ul className="flex flex-wrap items-center gap-2 mb-2">
+        {teamLabel && (
+          <li className="px-2 py-1 text-xs rounded-full border border-rule-2 text-ink-2">
+            Asking {teamLabel} docs
+          </li>
+        )}
+        {uploads.map(u => (
+          <li key={u.uploadId} className="inline-flex items-center gap-1 px-2 py-1 text-xs rounded-full bg-info-bg text-info border border-info-bg">
+            {u.filename} · {u.chunks} chunks
+            <button
+              onClick={() => onRemoveUpload(u.uploadId)}
+              aria-label={`Remove ${u.filename}`}
+              className="text-info hover:text-info p-0.5">
+              <CloseIcon className="w-3 h-3" />
+            </button>
+          </li>
+        ))}
+      </ul>
       <div className="flex items-end gap-2">
         <div className="flex flex-col gap-1 items-center">
           <input
@@ -65,7 +70,7 @@ export default function Composer({ onSend, onUpload, onStop, streaming, uploadin
           disabled={disabled}
           aria-label="Ask a question"
           placeholder="Ask about an integration, its fields, its jobs…"
-          className="flex-1 resize-none rounded-md border border-rule-2 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-accent-edge disabled:bg-paper"
+          className="flex-1 resize-none rounded-md border border-rule-2 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-accent disabled:bg-paper"
         />
         {streaming ? (
           <button

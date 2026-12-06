@@ -23,7 +23,7 @@ export default function DisclaimerGate({ onAccept }) {
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
       <div className="max-w-lg w-full rounded-xl bg-white shadow-2xl">
         <div className="flex items-center gap-3 rounded-t-xl border-b border-slate-200 bg-slate-50 px-6 py-4">
-          <AlertIcon className="w-6 h-6 shrink-0 text-amber-500" />
+          <AlertIcon className="w-6 h-6 shrink-0 text-accent" />
           <div>
             <h2 id="disclaimer-title" className="text-base font-semibold text-slate-900">
               Acceptable Use &amp; Data Handling Notice

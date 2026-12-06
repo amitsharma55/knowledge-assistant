@@ -1,9 +1,10 @@
+import { useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { groupCitations, citationTargets } from '../citations';
 import { rehypeCitations } from '../markdown.jsx';
 import { parseTicket } from '../ticket.js';
-import { TicketIcon, CheckCircleIcon } from '../icons.jsx';
+import { TicketIcon, CheckCircleIcon, CopyIcon, CheckIcon } from '../icons.jsx';
 
 // TicketCard renders the create flow's deterministic messages (a draft to
 // confirm, or a filed incident) as a compact card rather than serif prose: a
@@ -54,6 +55,27 @@ function TicketCard({ ticket }) {
 // of field lists and code spans read better as prose than inside a card, and
 // the old right-aligned blue bubble made the question the loudest thing on a
 // screen whose subject is the answer.
+// Copies the answer as written, [n] markers included, so a pasted answer still
+// points at its sources.
+function CopyButton({ text }) {
+  const [copied, setCopied] = useState(false);
+  function copy() {
+    navigator.clipboard?.writeText(text)
+      .then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); })
+      .catch(() => {});
+  }
+  return (
+    <button
+      type="button"
+      onClick={copy}
+      aria-label="Copy answer"
+      className="mt-3 inline-flex items-center gap-1.5 text-xs px-2 py-1 rounded-md border border-rule-2 text-ink-2 hover:bg-surface-2 hover:text-ink">
+      {copied ? <CheckIcon className="w-3.5 h-3.5 text-good" /> : <CopyIcon className="w-3.5 h-3.5" />}
+      <span aria-live="polite">{copied ? 'Copied' : 'Copy'}</span>
+    </button>
+  );
+}
+
 export default function Message({ role, content, citations, streaming, retrieving, activeChunkId, onSelectChunk }) {
   if (role === 'user') {
     return (
@@ -91,7 +113,7 @@ export default function Message({ role, content, citations, streaming, retrievin
             Searching your team&rsquo;s documentation…
           </p>
         ) : content || streaming ? (
-          <div className="answer-prose prose max-w-none">
+          <div className="answer-prose prose max-w-none" data-cursor={streaming || undefined}>
             <ReactMarkdown
               remarkPlugins={[remarkGfm]}
               rehypePlugins={[rehypeCitations]}
@@ -118,10 +140,12 @@ export default function Message({ role, content, citations, streaming, retrievin
                   );
                 },
               }}>
-              {content || (streaming ? '…' : '')}
+              {content}
             </ReactMarkdown>
           </div>
         ) : null}
+
+        {content && !streaming && <CopyButton text={content} />}
 
         {sources.length ? (
           <div className="mt-6 pt-3.5 border-t border-rule text-xs text-ink-2">

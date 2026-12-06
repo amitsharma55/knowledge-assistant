@@ -280,7 +280,7 @@ export default function App() {
             <div className="flex flex-wrap gap-2 px-3 pt-2">
               {suggestions.map(s => (
                 <button key={s.team} onClick={() => setTeam(s.team)}
-                  className="text-xs px-2 py-1 rounded border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100">
+                  className="text-xs px-2 py-1 rounded border border-accent-edge bg-accent-tint/40 text-ink hover:bg-accent-tint">
                   No results here — {s.matches} match{s.matches === 1 ? '' : 'es'} in {teamDisplayName(s.team)}. Switch?
                 </button>
               ))}
@@ -295,6 +295,7 @@ export default function App() {
             disabled={!team}
             uploads={uploads}
             onRemoveUpload={id => setUploads(u => u.filter(x => x.uploadId !== id))}
+            teamLabel={team ? teamDisplayName(team) : null}
           />
           </>
           )}
@@ -312,7 +313,7 @@ export default function App() {
       {contributeOpen && (
         <ContributeDialog
           team={team}
-          teamLabel={teams.find(t => t.slug === team)?.displayName || team}
+          teamLabel={teamDisplayName(team)}
           onClose={() => setContributeOpen(false)}
         />
       )}

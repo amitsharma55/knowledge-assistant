@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { groupByDate } from '../dateGroups.js';
-import { TrashIcon } from '../icons.jsx';
+import { TrashIcon, PlusIcon } from '../icons.jsx';
 
 export default function Sidebar({ chats, currentChatId, onSelect, onDelete, onContribute }) {
   const groups = groupByDate(chats);
@@ -14,8 +14,8 @@ export default function Sidebar({ chats, currentChatId, onSelect, onDelete, onCo
       <div className="sticky top-0 bg-paper p-2 border-b border-rule">
         <button
           onClick={onContribute}
-          className="w-full text-left text-sm px-2 py-1.5 rounded-md text-ink-2 hover:bg-surface-2 hover:text-ink">
-          <span aria-hidden="true">+ </span>Add to knowledge base
+          className="w-full flex items-center justify-center gap-1.5 text-sm font-medium px-3 py-2 rounded-md border border-accent-edge bg-accent-tint/50 text-ink hover:bg-accent-tint">
+          <PlusIcon className="w-4 h-4 text-accent" />Add to knowledge base
         </button>
       </div>
       {groups.length === 0 && (
@@ -42,7 +42,7 @@ export default function Sidebar({ chats, currentChatId, onSelect, onDelete, onCo
                     <span className="flex items-center gap-1 pr-2">
                       <button
                         onClick={() => { setConfirming(null); onDelete(c.id); }}
-                        className="text-xs px-1.5 py-1 rounded bg-red-600 text-white hover:bg-red-700">
+                        className="text-xs px-1.5 py-1 rounded bg-danger text-white hover:bg-danger/90">
                         Delete
                       </button>
                       <button
@@ -57,7 +57,7 @@ export default function Sidebar({ chats, currentChatId, onSelect, onDelete, onCo
                       aria-label={`Delete conversation ${c.title}`}
                       /* focus:opacity-100 keeps this reachable by keyboard;
                          opacity alone hid it from anyone not using a mouse. */
-                      className="shrink-0 mr-2 p-1.5 rounded text-ink-3 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:text-red-600 hover:bg-mute-bg">
+                      className="shrink-0 mr-2 p-1.5 rounded text-ink-3 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:text-danger hover:bg-mute-bg">
                       <TrashIcon />
                     </button>
                   )}

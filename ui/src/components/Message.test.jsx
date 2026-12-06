@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import Message from './Message.jsx';
 
 afterEach(cleanup);
@@ -44,5 +44,25 @@ describe('Message', () => {
   it('renders the user turn as the question heading', () => {
     render(<Message role="user" content="How does the AVR sync retry?" />);
     expect(screen.getByRole('heading', { name: 'How does the AVR sync retry?' })).toBeTruthy();
+  });
+
+  it('copies the answer text and confirms it', async () => {
+    const writeText = vi.fn().mockResolvedValue();
+    Object.assign(navigator, { clipboard: { writeText } });
+    answer({ onSelectChunk: vi.fn() });
+    fireEvent.click(screen.getByRole('button', { name: 'Copy answer' }));
+    expect(writeText).toHaveBeenCalledWith('Use the push operation [1]. Failures are logged [2].');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Copy answer' }).textContent).toMatch(/Copied/));
+  });
+
+  it('offers no copy while the answer is still streaming', () => {
+    answer({ streaming: true, onSelectChunk: vi.fn() });
+    expect(screen.queryByRole('button', { name: 'Copy answer' })).toBeNull();
+  });
+
+  it('shows a cursor, not an ellipsis, before the first token', () => {
+    const { container } = render(<Message role="assistant" content="" streaming citations={[]} />);
+    expect(container.querySelector('[data-cursor]')).toBeTruthy();
+    expect(container.textContent).not.toContain('…');
   });
 });

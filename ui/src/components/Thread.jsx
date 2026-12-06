@@ -15,7 +15,7 @@ export default function Thread({ messages, streaming, retrieving, team, onSugges
           </h2>
           <p className="text-sm text-ink-2 mb-5">
             Answers come from your team&rsquo;s documentation, and every claim links back to the
-            passage behind it. You can also attach a PDF or markdown file.
+            passage behind it. You can also attach a PDF or Word file.
           </p>
           <ul className="flex flex-col gap-2 text-left">
             {promptsFor(team).map(s => (

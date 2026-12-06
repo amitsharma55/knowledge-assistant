@@ -29,13 +29,13 @@ export default function ContextPanel({ chunks, retrieving, open, onToggle, activ
                 onClick={onToggle}
                 aria-expanded="true"
                 aria-controls="provenance-body"
-                className="ml-auto flex items-center gap-1 text-[11px] text-ink-3 hover:text-ink
+                className="ml-auto flex items-center gap-1 text-xs text-ink-3 hover:text-ink
                            hover:bg-surface-2 rounded px-1.5 py-0.5">
                 <ChevronLeftIcon className="w-3 h-3 rotate-180" />
                 Hide
               </button>
             </div>
-            <p className="text-[11px] leading-snug text-ink-3">
+            <p className="text-xs leading-snug text-ink-3">
               Ordered by rerank position. The score is vector similarity from retrieval, not the
               reranker&rsquo;s judgement, so it does not decide what is sent.
             </p>
@@ -50,7 +50,7 @@ export default function ContextPanel({ chunks, retrieving, open, onToggle, activ
             {retrieving ? (
               <SkeletonList />
             ) : empty ? (
-              <p className="p-3.5 text-[11px] leading-snug text-ink-3">
+              <p className="p-3.5 text-xs leading-snug text-ink-3">
                 Ask a question and the passages behind the answer appear here, in the order the
                 reranker put them.
               </p>
@@ -62,7 +62,7 @@ export default function ContextPanel({ chunks, retrieving, open, onToggle, activ
                 ))}
                 {dropped.length > 0 && (
                   <>
-                    <p className="font-mono text-[10px] text-ink-3 px-3.5 pt-3.5 pb-1.5
+                    <p className="font-mono text-xs text-ink-3 px-3.5 pt-3.5 pb-1.5
                                   border-t border-rule mt-2">
                       Retrieved, not used ({dropped.length})
                     </p>
@@ -86,11 +86,11 @@ export default function ContextPanel({ chunks, retrieving, open, onToggle, activ
           className="flex-1 w-full flex flex-col items-center gap-3 pt-3.5 text-ink-3
                      hover:bg-surface-2 hover:text-ink">
           <ChevronLeftIcon className="w-3 h-3" />
-          <span className="font-mono text-[10px] tracking-wider [writing-mode:vertical-rl]">
+          <span className="font-mono text-xs tracking-wider [writing-mode:vertical-rl]">
             Sources
           </span>
           {!empty && (
-            <span className="font-mono text-[10px] tabular-nums bg-mute-bg text-ink-2 rounded px-1 py-0.5">
+            <span className="font-mono text-xs tabular-nums bg-mute-bg text-ink-2 rounded px-1 py-0.5">
               {chunks.length}
             </span>
           )}
@@ -102,7 +102,7 @@ export default function ContextPanel({ chunks, retrieving, open, onToggle, activ
 
 function Key({ className, label }) {
   return (
-    <span className="font-mono text-[10px] flex items-center gap-1 text-ink-3">
+    <span className="font-mono text-xs flex items-center gap-1 text-ink-3">
       <i className={`w-[7px] h-[7px] rounded-[1px] ${className}`} />
       {label}
     </span>
@@ -131,24 +131,24 @@ function ChunkRow({ chunk, active, numbers, onSelect, muted }) {
       className={`grid grid-cols-[2.1rem_minmax(0,1fr)] w-full text-left px-3 py-2.5
                   border-b border-rule ${active ? 'bg-accent-tint' : 'hover:bg-surface-2'}`}>
       {/* Rank has its own gutter, so vertical position carries the ordering. */}
-      <span className={`font-mono text-[11px] tabular-nums pt-px
+      <span className={`font-mono text-xs tabular-nums pt-px
                         ${active ? 'text-accent font-semibold' : 'text-ink-3'}`}>
         {chunk.rank || '·'}
       </span>
       <span className="min-w-0">
         <span className="flex items-center gap-1.5 mb-1 flex-wrap">
           {reason && (
-            <span className={`font-mono text-[10px] px-1.5 py-px rounded-sm ${reason.className}`}
+            <span className={`font-mono text-xs px-1.5 py-px rounded-sm ${reason.className}`}
                   title={reason.title}>
               {reason.label}
             </span>
           )}
           {numbers?.length ? (
-            <span className="font-mono text-[10px] text-accent">
+            <span className="font-mono text-xs text-accent">
               {numbers.map((n) => `[${n}]`).join('')}
             </span>
           ) : null}
-          <span className="font-mono text-[10px] tabular-nums text-ink-3 ml-auto"
+          <span className="font-mono text-xs tabular-nums text-ink-3 ml-auto"
                 title="Vector similarity from retrieval">
             {chunk.score?.toFixed(3)}
           </span>
@@ -158,11 +158,11 @@ function ChunkRow({ chunk, active, numbers, onSelect, muted }) {
           {chunk.pageTitle}
         </span>
         {chunk.sectionPath && (
-          <span className="block font-mono text-[10px] text-ink-3 truncate mb-1">
+          <span className="block font-mono text-xs text-ink-3 truncate mb-1">
             {chunk.sectionPath}
           </span>
         )}
-        <span className={`block text-[11.5px] leading-snug line-clamp-4 whitespace-pre-wrap
+        <span className={`block text-xs leading-snug line-clamp-4 whitespace-pre-wrap
                           ${muted ? 'text-ink-3' : 'text-ink-2'}`}>
           {chunk.text}
         </span>
