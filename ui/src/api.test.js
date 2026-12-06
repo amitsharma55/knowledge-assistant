@@ -101,16 +101,6 @@ describe('review queue additions', () => {
     expect(await getPendingText('abc', 'coupa')).toBe('# a.pdf\n\nbody');
     expect(fetchMock.mock.calls[0][0]).toBe('/v1/admin/pending/abc/text');
   });
-
-  it('listMyUploads GETs the caller\'s submissions for the team', async () => {
-    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => [{ id: 'x' }] });
-    vi.stubGlobal('fetch', fetchMock);
-    const { listMyUploads } = await import('./api');
-    expect(await listMyUploads('coupa')).toEqual([{ id: 'x' }]);
-    const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toBe('/v1/uploads/mine');
-    expect(init.headers['X-Team']).toBe('coupa');
-  });
 });
 
 describe('uploadFile', () => {

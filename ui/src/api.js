@@ -69,14 +69,6 @@ export async function getPendingText(id, team) {
   return res.text();
 }
 
-// The caller's own "Save to KB" submissions in the team, newest first, with
-// status and any reject reason.
-export async function listMyUploads(team) {
-  const res = await fetch('/v1/uploads/mine', { headers: headers(team) });
-  if (!res.ok) throw new Error('list submissions failed');
-  return res.json();
-}
-
 // Token usage for the Admin Usage tab. params: { from, to, groupBy, team } --
 // unset ones are left to the server's defaults (month to date, by day, the
 // selected team). { enabled: false } means metering is off (local dev).

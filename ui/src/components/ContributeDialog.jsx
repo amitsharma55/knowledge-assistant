@@ -1,30 +1,21 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { listMyUploads, uploadFile } from '../api.js';
+import { useEffect, useRef, useState } from 'react';
+import { uploadFile } from '../api.js';
 import { CloseIcon } from '../icons.jsx';
 
 const ACCEPT = '.pdf,.md,.txt,.markdown,.docx,.xlsx';
-const statusClass = { pending: 'text-ink-3', approved: 'text-good', rejected: 'text-danger' };
 
-// ContributeDialog is the one place to add a document to the team knowledge
-// base and see what happened to past submissions. It replaces the composer's
-// "Save to KB" checkbox, which only counted if ticked before picking the file,
-// stayed ticked for the next one, and left status at the bottom of the sidebar.
+// ContributeDialog adds a document to the team knowledge base. It replaces the composer's
+// "Save to KB" checkbox, which only counted if ticked before picking the file
+// and stayed ticked for the next one.
 export default function ContributeDialog({ team, teamLabel, onClose }) {
   const [file, setFile] = useState(null);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [sent, setSent] = useState(null);
-  const [mine, setMine] = useState(null);
   const [dragging, setDragging] = useState(false);
   const dialogRef = useRef();
 
-  const refresh = useCallback(() => {
-    if (!team) return;
-    listMyUploads(team).then(setMine).catch(() => setMine(undefined));
-  }, [team]);
-
-  useEffect(() => { refresh(); }, [refresh]);
   // A native modal dialog traps focus and makes the rest of the page inert;
   // focus goes back to whatever opened it, since unmounting skips close().
   useEffect(() => {
@@ -48,7 +39,6 @@ export default function ContributeDialog({ team, teamLabel, onClose }) {
       setSent(file.name);
       setFile(null);
       setNote('');
-      refresh();
     } catch (e) {
       setError(e.message || 'The upload failed.');
     } finally {
@@ -124,26 +114,6 @@ export default function ContributeDialog({ team, teamLabel, onClose }) {
             {busy ? 'Submitting…' : 'Submit'}
           </button>
         </div>
-
-        <h3 className="text-xs font-medium text-ink-3 mt-6 mb-1 border-t border-rule pt-3">Your submissions</h3>
-        {mine === null ? (
-          <p className="text-xs text-ink-3">Loading…</p>
-        ) : mine === undefined ? (
-          <p className="text-xs text-danger">Could not load your submissions.</p>
-        ) : mine.length === 0 ? (
-          <p className="text-xs text-ink-3">Nothing submitted yet.</p>
-        ) : (
-          <ul className="divide-y divide-rule">
-            {mine.map(it => (
-              <li key={it.id} className="py-1.5 text-xs flex justify-between gap-3">
-                <span className="truncate text-ink-2">{it.filename}</span>
-                <span className={`shrink-0 text-right ${statusClass[it.status] || 'text-ink-3'}`}>
-                  {it.status === 'rejected' && it.reason ? `rejected: ${it.reason}` : it.status}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
       </div>
     </dialog>
   );
