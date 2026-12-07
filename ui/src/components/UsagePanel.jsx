@@ -51,11 +51,11 @@ function Card({ label, testId, value }) {
 // each team's usage against its limits, a day/month breakdown by team and
 // model, and the newest queries with their per-step calls. Days are Central
 // time; the limit bars stay on UTC days, the ones the CloudWatch alarm counts.
-export default function UsagePanel({ team }) {
+export default function UsagePanel({ team, teams: myTeams = [] }) {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [groupBy, setGroupBy] = useState('day');
-  const [scope, setScope] = useState('team');
+  const [scope, setScope] = useState(team);
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [open, setOpen] = useState(null);
@@ -63,7 +63,7 @@ export default function UsagePanel({ team }) {
   useEffect(() => {
     if (!team) return;
     setError(null);
-    getUsage(team, { from, to, groupBy, team: scope === 'all' ? 'all' : '' })
+    getUsage(team, { from, to, groupBy, team: scope })
       .then(setData)
       .catch((e) => setError(e.message || 'Could not load usage.'));
   }, [team, from, to, groupBy, scope]);
@@ -100,8 +100,10 @@ export default function UsagePanel({ team }) {
         </div>
         <label className="flex flex-col gap-1">Teams
           <select value={scope} onChange={(e) => setScope(e.target.value)} className={ctl}>
-            <option value="team">This team</option>
-            <option value="all">All my teams</option>
+            {(myTeams.length ? myTeams : [{ slug: team }]).map((t) => (
+              <option key={t.slug} value={t.slug}>{t.displayName ?? t.slug}</option>
+            ))}
+            <option value="all">All teams</option>
           </select>
         </label>
       </div>

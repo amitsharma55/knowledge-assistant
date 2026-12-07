@@ -241,7 +241,7 @@ export default function App() {
         <main className="flex-1 flex flex-col min-w-0">
           {reviewOpen ? (
             <div className="flex-1 overflow-y-auto bg-surface">
-              <AdminPanel team={team} />
+              <AdminPanel team={team} teams={teams} />
             </div>
           ) : (
           <>

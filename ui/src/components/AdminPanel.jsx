@@ -6,7 +6,7 @@ import UsagePanel from './UsagePanel.jsx';
 // metering is on. Usage exists only in AWS deploys; locally the endpoint
 // answers { enabled: false } and the tab never appears. A failed check also
 // hides it rather than showing a tab that cannot load.
-export default function AdminPanel({ team }) {
+export default function AdminPanel({ team, teams }) {
   const [tab, setTab] = useState('review');
   const [usageOn, setUsageOn] = useState(false);
 
@@ -23,7 +23,7 @@ export default function AdminPanel({ team }) {
       <div className="flex items-end justify-between gap-4 mb-6">
         <div>
           <h2 className="text-lg font-semibold text-ink">Admin</h2>
-          <p className="text-sm text-ink-3">Review submissions{usageOn ? ' and token usage' : ''} for this team.</p>
+          <p className="text-sm text-ink-3">Review submissions{usageOn ? ' and token usage' : ''} for {teams?.find((t) => t.slug === team)?.displayName ?? team}.</p>
         </div>
       {usageOn && (
         <div role="tablist" className="inline-flex gap-1 p-1 rounded-lg bg-surface-2 border border-rule">
@@ -32,7 +32,7 @@ export default function AdminPanel({ team }) {
         </div>
       )}
       </div>
-      {usageOn && tab === 'usage' ? <UsagePanel team={team} /> : <ReviewQueue team={team} />}
+      {usageOn && tab === 'usage' ? <UsagePanel key={team} team={team} teams={teams} /> : <ReviewQueue team={team} />}
     </div>
   );
 }

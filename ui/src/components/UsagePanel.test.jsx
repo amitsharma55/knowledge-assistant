@@ -113,4 +113,15 @@ describe('AdminPanel usage tab', () => {
     fireEvent.click(await screen.findByRole('tab', { name: 'Usage' }));
     expect(await screen.findByText('4,750')).toBeTruthy();
   });
+
+  it('lists each team by name and fetches the one picked', async () => {
+    const teams = [{ slug: 'star', displayName: 'STAR' }, { slug: 'coupa', displayName: 'Coupa' }];
+    render(<UsagePanel team="star" teams={teams} />);
+    await screen.findByText('4,750');
+    const sel = screen.getByLabelText('Teams');
+    expect(sel.value).toBe('star');
+    expect([...sel.options].map((o) => o.text)).toEqual(['STAR', 'Coupa', 'All teams']);
+    fireEvent.change(sel, { target: { value: 'coupa' } });
+    await waitFor(() => expect(api.getUsage).toHaveBeenLastCalledWith('star', expect.objectContaining({ team: 'coupa' })));
+  });
 });
