@@ -11,6 +11,9 @@ import (
 	"strings"
 	"syscall"
 	"time"
+	// The distroless image has no /usr/share/zoneinfo; embed it so the usage
+	// tab's Central-time days load in the container as they do on a laptop.
+	_ "time/tzdata"
 
 	"github.com/example/knowledge-assistant/internal/awsx"
 	"github.com/example/knowledge-assistant/internal/chunker"
@@ -390,7 +393,12 @@ func main() {
 	// Token usage for the Admin Usage tab. With metering off the handler answers
 	// {"enabled": false} and the UI hides the tab. Same nil-interface guard as
 	// the chat handler.
-	usageH := &handler.UsageHandler{Limits: usageCfg.Limits, AlarmFraction: cfg.UsageAlarmFraction, Log: log}
+	// Days are Central time, where the teams work; see UsageHandler on limits.
+	central, err := time.LoadLocation("America/Chicago")
+	if err != nil {
+		log.Error("usage: load America/Chicago, falling back to UTC days", "err", err)
+	}
+	usageH := &handler.UsageHandler{Limits: usageCfg.Limits, AlarmFraction: cfg.UsageAlarmFraction, Loc: central, Log: log}
 	if usageCfg.Store != nil {
 		usageH.Store = usageCfg.Store
 	}

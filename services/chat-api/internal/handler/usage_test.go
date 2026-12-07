@@ -261,3 +261,33 @@ func itoaTest(n int) string {
 	b, _ := json.Marshal(n)
 	return string(b)
 }
+
+// At 21:00 Central on Dec 6 it is already Dec 7 in UTC. Days and the default
+// range follow Central, but the limit's "today" stays the UTC day the
+// CloudWatch alarm counts.
+func TestUsageDaysInLocalTimeLimitsInUTC(t *testing.T) {
+	central, err := time.LoadLocation("America/Chicago")
+	if err != nil {
+		t.Fatal(err)
+	}
+	evening := time.Date(2026, 12, 7, 3, 0, 0, 0, time.UTC) // Dec 6, 21:00 CST
+	q := &stubQuerier{items: map[string][]usagestore.Item{"star": {
+		item("star", "late", time.Date(2026, 12, 7, 2, 0, 0, 0, time.UTC), claude(100, 0, 0)), // Dec 6 20:00 CST
+		item("star", "noon", time.Date(2026, 12, 6, 18, 0, 0, 0, time.UTC), claude(10, 0, 0)), // Dec 6 12:00 CST
+	}}}
+	h := newUsageHandler(q, usage.Limits{"star": {DailyTokens: 1000, MonthlyCostUSD: 10}})
+	h.Loc = central
+	h.Now = func() time.Time { return evening }
+
+	_, body, raw := getUsage(t, h, "")
+	if len(body.Series) != 1 || body.Series[0].Period != "2026-12-06" || body.Series[0].InputTokens != 110 {
+		t.Fatalf("series = %+v, want both queries on Central day 2026-12-06: %s", body.Series, raw)
+	}
+	if got := body.Limits["star"].TodayTokens; got != 100 {
+		t.Fatalf("todayTokens = %d, want 100: only the query after UTC midnight", got)
+	}
+	if c := q.calls[0]; !c.from.Equal(time.Date(2026, 12, 1, 0, 0, 0, 0, central)) ||
+		!c.to.Equal(time.Date(2026, 12, 7, 0, 0, 0, 0, central).Add(-time.Nanosecond)) {
+		t.Fatalf("range = %v..%v, want Central Dec 1 through the end of Central Dec 6", c.from, c.to)
+	}
+}

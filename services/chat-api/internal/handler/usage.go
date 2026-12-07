@@ -22,11 +22,17 @@ type UsageQuerier interface {
 //
 // Teams: none given means the caller's selected team (like the review queue);
 // "all" means every team the caller belongs to -- being an admin does not open
-// teams the caller isn't in. Days and months are UTC.
+// teams the caller isn't in.
+//
+// Days and months of the range and the series are in Loc, the team's local
+// time. Limits stay on UTC days: the daily-token alarm's one-day period is
+// aligned to UTC midnight by CloudWatch, and a "today" bar on another clock
+// would disagree with when the alarm fires.
 type UsageHandler struct {
 	Store         UsageQuerier // nil -> {"enabled": false}; the UI hides the tab
 	Limits        usage.Limits
 	AlarmFraction float64
+	Loc           *time.Location   // nil -> UTC
 	Now           func() time.Time // nil -> time.Now
 	Log           *slog.Logger
 }
@@ -88,21 +94,24 @@ func (h *UsageHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	loc := h.loc()
 	now := h.now().UTC()
 	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
 	monthStart := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC)
+	local := now.In(loc)
 	q := r.URL.Query()
-	from, err := parseDay(q.Get("from"), monthStart)
+	from, err := parseDay(q.Get("from"), time.Date(local.Year(), local.Month(), 1, 0, 0, 0, 0, loc), loc)
 	if err != nil {
 		http.Error(w, "from must be YYYY-MM-DD", http.StatusBadRequest)
 		return
 	}
-	toDay, err := parseDay(q.Get("to"), today)
+	toDay, err := parseDay(q.Get("to"), time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, loc), loc)
 	if err != nil {
 		http.Error(w, "to must be YYYY-MM-DD", http.StatusBadRequest)
 		return
 	}
-	to := toDay.Add(24*time.Hour - time.Nanosecond) // inclusive: the whole last day
+	// Inclusive: the whole last day. AddDate, not +24h: a DST day is 23 or 25 hours.
+	to := toDay.AddDate(0, 0, 1).Add(-time.Nanosecond)
 	if from.After(toDay) {
 		http.Error(w, "from is after to", http.StatusBadRequest)
 		return
@@ -140,7 +149,7 @@ func (h *UsageHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			resp.Totals.OutputTokens += it.OutputTokens
 			resp.Totals.CostUSD += it.CostUSD
 			for _, c := range it.Calls {
-				k := seriesKey{it.Time.UTC().Format(periodFmt), it.Team, c.Model}
+				k := seriesKey{it.Time.In(loc).Format(periodFmt), it.Team, c.Model}
 				p := points[k]
 				if p == nil {
 					p = &usagePoint{Period: k.period, Team: k.team, Model: k.model}
@@ -220,11 +229,18 @@ func usageTeams(r *http.Request, selected team.Team) ([]string, bool) {
 	}
 }
 
-func parseDay(s string, def time.Time) (time.Time, error) {
+func parseDay(s string, def time.Time, loc *time.Location) (time.Time, error) {
 	if s == "" {
 		return def, nil
 	}
-	return time.Parse("2006-01-02", s)
+	return time.ParseInLocation("2006-01-02", s, loc)
+}
+
+func (h *UsageHandler) loc() *time.Location {
+	if h.Loc != nil {
+		return h.Loc
+	}
+	return time.UTC
 }
 
 func (h *UsageHandler) now() time.Time {
