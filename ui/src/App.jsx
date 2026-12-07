@@ -220,7 +220,7 @@ export default function App() {
   return (
     <div className="flex flex-col h-full">
       <TopBar
-        title={currentChat?.title || 'New chat'}
+        title={reviewOpen ? 'Admin' : (currentChat?.title || 'New chat')}
         onNewChat={newChat}
         teams={teams}
         team={team}
@@ -240,7 +240,7 @@ export default function App() {
         />
         <main className="flex-1 flex flex-col min-w-0">
           {reviewOpen ? (
-            <div className="flex-1 overflow-y-auto">
+            <div className="flex-1 overflow-y-auto bg-surface">
               <AdminPanel team={team} />
             </div>
           ) : (
@@ -275,7 +275,9 @@ export default function App() {
           </>
           )}
         </main>
-        <ContextPanel
+        {/* Sources belong to an answer; in Admin there is none, and the empty
+            panel made the screen read as three identical grey columns. */}
+        {!reviewOpen && <ContextPanel
           chunks={retrieval}
           retrieving={retrieving}
           open={panelOpen}
@@ -283,7 +285,7 @@ export default function App() {
           activeChunkId={activeChunkId}
           onSelectChunk={selectChunk}
           citedNumbers={citedNumbers}
-        />
+        />}
       </div>
       {contributeOpen && (
         <ContributeDialog

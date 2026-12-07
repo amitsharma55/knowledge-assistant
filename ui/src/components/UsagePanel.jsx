@@ -40,7 +40,7 @@ function LimitBar({ testId, label, used, limit, fraction, fmt }) {
 
 function Card({ label, testId, value }) {
   return (
-    <div className="flex-1 rounded-md border border-rule bg-surface px-3 py-2">
+    <div className="flex-1 rounded-xl border border-rule bg-surface shadow-sm px-4 py-3">
       <div className="text-xs text-ink-3">{label}</div>
       <div data-testid={testId} className="text-lg font-semibold text-ink tabular-nums">{value}</div>
     </div>
@@ -49,7 +49,8 @@ function Card({ label, testId, value }) {
 
 // UsagePanel is the Admin panel's token-usage view: totals for a date range,
 // each team's usage against its limits, a day/month breakdown by team and
-// model, and the newest queries with their per-step calls. Days are UTC.
+// model, and the newest queries with their per-step calls. Days are Central
+// time; the limit bars stay on UTC days, the ones the CloudWatch alarm counts.
 export default function UsagePanel({ team }) {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
@@ -73,34 +74,36 @@ export default function UsagePanel({ team }) {
   const { totals, limits, series, queries } = data;
   const teams = [...new Set([...Object.keys(limits), ...series.map((s) => s.team)])].sort();
   const maxTokens = Math.max(1, ...series.map((s) => s.inputTokens + s.outputTokens));
+  // One fixed height: a native <select> is taller than a date input, which is
+  // what pushed Teams out of line with From/To and Day/Month.
+  const ctl = 'h-8 border border-rule-2 rounded-md px-2 bg-surface text-ink text-xs';
 
   return (
-    <div className="p-3 space-y-4">
+    <div className="space-y-5">
       <div className="flex flex-wrap items-end gap-3 text-xs text-ink-2">
-        <label className="flex flex-col gap-0.5">From
-          <input type="date" value={from || data.from} onChange={(e) => setFrom(e.target.value)}
-            className="border border-rule-2 rounded px-1.5 py-1 bg-surface text-ink" />
+        <label className="flex flex-col gap-1">From
+          <input type="date" value={from || data.from} onChange={(e) => setFrom(e.target.value)} className={ctl} />
         </label>
-        <label className="flex flex-col gap-0.5">To
-          <input type="date" value={to || data.to} onChange={(e) => setTo(e.target.value)}
-            className="border border-rule-2 rounded px-1.5 py-1 bg-surface text-ink" />
+        <label className="flex flex-col gap-1">To
+          <input type="date" value={to || data.to} onChange={(e) => setTo(e.target.value)} className={ctl} />
         </label>
-        <div className="flex rounded border border-rule-2 overflow-hidden" role="group" aria-label="Group by">
-          {[['day', 'Day'], ['month', 'Month']].map(([v, label]) => (
-            <button key={v} onClick={() => setGroupBy(v)} aria-pressed={groupBy === v}
-              className={`px-2 py-1 ${groupBy === v ? 'bg-surface-2 text-ink' : 'bg-surface'}`}>
-              {label}
-            </button>
-          ))}
+        <div className="flex flex-col gap-1">
+          <span aria-hidden="true">Group by</span>
+          <div className="flex h-8 rounded-md border border-rule-2 overflow-hidden" role="group" aria-label="Group by">
+            {[['day', 'Day'], ['month', 'Month']].map(([v, label]) => (
+              <button key={v} onClick={() => setGroupBy(v)} aria-pressed={groupBy === v}
+                className={`px-3 ${groupBy === v ? 'bg-surface-2 text-ink font-medium' : 'bg-surface hover:text-ink'}`}>
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
-        <label className="flex flex-col gap-0.5">Teams
-          <select value={scope} onChange={(e) => setScope(e.target.value)}
-            className="border border-rule-2 rounded px-1.5 py-1 bg-surface text-ink">
+        <label className="flex flex-col gap-1">Teams
+          <select value={scope} onChange={(e) => setScope(e.target.value)} className={ctl}>
             <option value="team">This team</option>
             <option value="all">All my teams</option>
           </select>
         </label>
-        <span className="text-ink-3">Times in UTC</span>
       </div>
 
       <div className="flex gap-2">

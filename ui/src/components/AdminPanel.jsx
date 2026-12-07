@@ -16,16 +16,22 @@ export default function AdminPanel({ team }) {
   }, [team]);
 
   const tabClass = (t) =>
-    `px-3 py-1.5 text-sm border-b-2 ${tab === t ? 'border-accent-edge text-ink' : 'border-transparent text-ink-2 hover:text-ink'}`;
+    `px-3 py-1 text-sm rounded-md ${tab === t ? 'bg-surface text-ink font-medium shadow-sm' : 'text-ink-2 hover:text-ink'}`;
 
   return (
-    <div>
+    <div className="max-w-4xl mx-auto px-6 py-8">
+      <div className="flex items-end justify-between gap-4 mb-6">
+        <div>
+          <h2 className="text-lg font-semibold text-ink">Admin</h2>
+          <p className="text-sm text-ink-3">Review submissions{usageOn ? ' and token usage' : ''} for this team.</p>
+        </div>
       {usageOn && (
-        <div role="tablist" className="flex gap-1 px-3 pt-2 border-b border-rule">
+        <div role="tablist" className="inline-flex gap-1 p-1 rounded-lg bg-surface-2 border border-rule">
           <button role="tab" aria-selected={tab === 'review'} onClick={() => setTab('review')} className={tabClass('review')}>Review</button>
           <button role="tab" aria-selected={tab === 'usage'} onClick={() => setTab('usage')} className={tabClass('usage')}>Usage</button>
         </div>
       )}
+      </div>
       {usageOn && tab === 'usage' ? <UsagePanel team={team} /> : <ReviewQueue team={team} />}
     </div>
   );
@@ -60,14 +66,17 @@ function ReviewQueue({ team }) {
   }
 
   return (
-    <div className="p-3">
-      <div className="flex items-center justify-between mb-2">
-        <h2 className="text-sm font-semibold text-ink">Review queue</h2>
-        <button onClick={refresh} className="text-xs text-ink-2 hover:text-ink">Refresh</button>
+    <section className="rounded-xl border border-rule bg-surface shadow-sm">
+      <div className="flex items-center justify-between px-4 py-3 border-b border-rule">
+        <h3 className="text-sm font-semibold text-ink">
+          Review queue
+          {items.length > 0 && <span className="ml-2 text-xs font-normal text-ink-3">{items.length} pending</span>}
+        </h3>
+        <button onClick={refresh} className="text-xs px-2 py-1 rounded-md text-ink-2 hover:text-ink hover:bg-surface-2">Refresh</button>
       </div>
-      {error && <p className="text-xs text-danger mb-2">{error}</p>}
+      {error && <p className="text-xs text-danger px-4 pt-3">{error}</p>}
       {items.length === 0 ? (
-        <p className="text-sm text-ink-3">No documents awaiting review.</p>
+        <p className="text-sm text-ink-3 px-4 py-10 text-center">No documents awaiting review.</p>
       ) : (
         <ul className="divide-y divide-rule">
           {items.map(it => (
@@ -82,7 +91,7 @@ function ReviewQueue({ team }) {
           ))}
         </ul>
       )}
-    </div>
+    </section>
   );
 }
 
@@ -102,9 +111,9 @@ function ReviewRow({ item: it, team, busy, onApprove, onReject }) {
     setOpen(o => !o);
   }
 
-  const btn = 'text-xs px-2 py-1 rounded border border-rule-2 hover:bg-surface-2 disabled:opacity-50';
+  const btn = 'text-xs px-2.5 py-1 rounded-md border border-rule-2 hover:bg-surface-2 disabled:opacity-50';
   return (
-    <li className="py-2">
+    <li className="px-4 py-3">
       <div className="flex items-center justify-between gap-2">
         <span className="text-sm text-ink min-w-0 truncate">
           {it.filename}
