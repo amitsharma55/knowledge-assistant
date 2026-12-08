@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/bedrockruntime"
@@ -97,6 +98,7 @@ func (c *Claude) Stream(ctx context.Context, prompt rag.Prompt, out chan<- rag.S
 	estimate := usage.Estimate(c.Model, text.String())
 	c.checkLimit(ctx, estimate, system, msgs)
 
+	start := time.Now()
 	es, err := c.api.ConverseStream(ctx, &bedrockruntime.ConverseStreamInput{
 		ModelId:         aws.String(c.Model),
 		System:          system,
@@ -127,7 +129,8 @@ func (c *Claude) Stream(ctx context.Context, prompt rag.Prompt, out chan<- rag.S
 				usage.Add(ctx, usage.Call{
 					Caller: "answer", Model: c.Model, EstimatedInput: estimate,
 					InputTokens: in, OutputTokens: outTok,
-					CostUSD: c.Prices.CostOrWarn(c.Log, c.Model, in, outTok),
+					CostUSD:    c.Prices.CostOrWarn(c.Log, c.Model, in, outTok),
+					DurationMs: time.Since(start).Milliseconds(),
 				})
 			}
 		}

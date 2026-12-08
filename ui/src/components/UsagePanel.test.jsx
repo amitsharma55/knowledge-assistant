@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, fireEvent, cleanup, within } from '@testing-library/react';
-import UsagePanel, { limitLevel, fmtUSD } from './UsagePanel.jsx';
+import UsagePanel, { limitLevel, fmtUSD, fmtMs } from './UsagePanel.jsx';
 import AdminPanel from './AdminPanel.jsx';
 import * as api from '../api.js';
 
@@ -20,9 +20,9 @@ const usage = {
   queries: [
     {
       queryId: 'q1', team: 'star', question: 'what is the LA deadline?', ts: '2026-12-04T15:04:05Z',
-      inputTokens: 4000, outputTokens: 400, costUSD: 0.04, nearLimit: true,
+      inputTokens: 4000, outputTokens: 400, costUSD: 0.04, nearLimit: true, durationMs: 4200,
       calls: [
-        { caller: 'rerank', model: 'gpt', inputTokens: 900, outputTokens: 40, costUSD: 0.001 },
+        { caller: 'rerank', model: 'gpt', inputTokens: 900, outputTokens: 40, costUSD: 0.001, durationMs: 850 },
         { caller: 'answer', model: 'claude', inputTokens: 3100, outputTokens: 360, costUSD: 0.039 },
       ],
     },
@@ -49,6 +49,14 @@ describe('fmtUSD', () => {
     expect(fmtUSD(12.345)).toBe('$12.35');
     expect(fmtUSD(0.0012)).toBe('<$0.01');
     expect(fmtUSD(0)).toBe('$0.00');
+  });
+});
+
+describe('fmtMs', () => {
+  it('shows ms under a second, seconds above, and a dash for old records', () => {
+    expect(fmtMs(850)).toBe('850 ms');
+    expect(fmtMs(4200)).toBe('4.2 s');
+    expect(fmtMs(undefined)).toBe('–');
   });
 });
 
@@ -79,6 +87,8 @@ describe('UsagePanel', () => {
     render(<UsagePanel team="star" />);
     fireEvent.click(await screen.findByText('what is the LA deadline?'));
     expect(screen.getByText('rerank')).toBeTruthy();
+    expect(screen.getByText('850 ms')).toBeTruthy();
+    expect(screen.getByText(/4\.2 s/)).toBeTruthy(); // the query's total
     expect(screen.getByText('answer')).toBeTruthy();
     expect(screen.getByText(/near limit/i)).toBeTruthy();
   });

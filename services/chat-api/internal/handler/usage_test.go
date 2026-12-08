@@ -56,7 +56,8 @@ func item(team, id string, ts time.Time, calls ...usage.Call) usagestore.Item {
 }
 
 func claude(in, out int, cost float64) usage.Call {
-	return usage.Call{Caller: "answer", Model: "claude", InputTokens: in, OutputTokens: out, CostUSD: cost}
+	// DurationMs tracks input so a series' summed time is checkable.
+	return usage.Call{Caller: "answer", Model: "claude", InputTokens: in, OutputTokens: out, CostUSD: cost, DurationMs: int64(in)}
 }
 
 func gpt(in, out int, cost float64) usage.Call {
@@ -85,6 +86,7 @@ type usageResp struct {
 		InputTokens  int     `json:"inputTokens"`
 		OutputTokens int     `json:"outputTokens"`
 		CostUSD      float64 `json:"costUSD"`
+		DurationMs   int64   `json:"durationMs"`
 	} `json:"series"`
 	Queries []usagestore.Item `json:"queries"`
 }
@@ -180,6 +182,9 @@ func TestUsageSeriesByDayAndMonth(t *testing.T) {
 	}
 	if strings.Join(got, ",") != "2026-11-30/claude/100,2026-11-30/gpt/50,2026-12-02/claude/500" {
 		t.Fatalf("by day = %v", got)
+	}
+	if d := byDay.Series[2].DurationMs; d != 500 {
+		t.Fatalf("2026-12-02 claude time = %d ms, want 500 (summed over its calls)", d)
 	}
 
 	_, byMonth, _ := getUsage(t, h, "from=2026-11-30&to=2026-12-03&groupBy=month")

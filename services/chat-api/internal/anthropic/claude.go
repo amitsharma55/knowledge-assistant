@@ -14,6 +14,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/example/knowledge-assistant/internal/rag"
 	"github.com/example/knowledge-assistant/internal/usage"
@@ -94,6 +95,7 @@ func (c *Client) Stream(ctx context.Context, prompt rag.Prompt, out chan<- rag.S
 	req.Header.Set("content-type", "application/json")
 	req.Header.Set("accept", "text/event-stream")
 
+	start := time.Now()
 	resp, err := c.HTTP.Do(req)
 	if err != nil {
 		return fmt.Errorf("anthropic request: %w", err)
@@ -123,7 +125,8 @@ func (c *Client) Stream(ctx context.Context, prompt rag.Prompt, out chan<- rag.S
 				Caller: "answer", Model: c.Model,
 				EstimatedInput: usage.Estimate(c.Model, text.String()),
 				InputTokens:    in, OutputTokens: outTok,
-				CostUSD: c.Prices.CostOrWarn(c.Log, c.Model, in, outTok),
+				CostUSD:    c.Prices.CostOrWarn(c.Log, c.Model, in, outTok),
+				DurationMs: time.Since(start).Milliseconds(),
 			})
 		}()
 	}

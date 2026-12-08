@@ -25,6 +25,9 @@ type Call struct {
 	InputTokens    int     `json:"inputTokens"`
 	OutputTokens   int     `json:"outputTokens"`
 	CostUSD        float64 `json:"costUSD"`
+	// DurationMs is the call's wall time, request to last byte (for a
+	// streamed answer, the whole stream).
+	DurationMs int64 `json:"durationMs"`
 }
 
 // Tally is every call made while answering one query. It holds no user id,

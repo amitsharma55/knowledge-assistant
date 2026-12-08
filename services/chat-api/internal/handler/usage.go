@@ -57,6 +57,7 @@ type usagePoint struct {
 	InputTokens  int     `json:"inputTokens"`
 	OutputTokens int     `json:"outputTokens"`
 	CostUSD      float64 `json:"costUSD"`
+	DurationMs   int64   `json:"durationMs"`
 }
 
 type teamLimit struct {
@@ -158,6 +159,7 @@ func (h *UsageHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				p.InputTokens += c.InputTokens
 				p.OutputTokens += c.OutputTokens
 				p.CostUSD += c.CostUSD
+				p.DurationMs += c.DurationMs
 			}
 			resp.Queries = append(resp.Queries, it)
 		}

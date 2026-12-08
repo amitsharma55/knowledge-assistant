@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"time"
 )
 
 // OllamaTransport meters calls to a local Ollama. Every Ollama client here
@@ -25,6 +26,7 @@ func (o OllamaTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	if next == nil {
 		next = http.DefaultTransport
 	}
+	start := time.Now()
 	resp, err := next.RoundTrip(req)
 	if err != nil || From(req.Context()) == nil || resp.StatusCode >= 300 {
 		return resp, err
@@ -48,6 +50,7 @@ func (o OllamaTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 		Add(req.Context(), Call{
 			Caller: o.Caller, Model: counts.Model,
 			InputTokens: counts.PromptEvalCount, OutputTokens: counts.EvalCount,
+			DurationMs: time.Since(start).Milliseconds(),
 		})
 	}
 	return resp, nil

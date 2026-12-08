@@ -54,6 +54,7 @@ type Item struct {
 	OutputTokens int          `json:"outputTokens"`
 	CostUSD      float64      `json:"costUSD"`
 	NearLimit    bool         `json:"nearLimit"`
+	DurationMs   int64        `json:"durationMs"` // question received to answer done; calls overlap, so not their sum
 	Calls        []usage.Call `json:"calls"`
 	ExpiresAt    int64        `json:"expiresAt,omitempty"` // DynamoDB TTL, epoch seconds
 }
@@ -86,7 +87,9 @@ func (s *Store) Record(ctx context.Context, t *usage.Tally) {
 		PK: pk(t.Team, t.Time), SK: t.Time.UTC().Format(skTime) + "#" + t.QueryID,
 		QueryID: t.QueryID, Team: t.Team, Question: t.Question, Time: t.Time.UTC(),
 		InputTokens: in, OutputTokens: out, CostUSD: cost, NearLimit: t.NearLimit(),
-		Calls: t.Calls(),
+		// Record runs as the answer stream closes, so now is when it finished.
+		DurationMs: time.Since(t.Time).Milliseconds(),
+		Calls:      t.Calls(),
 	}
 	if s.RetentionDays > 0 {
 		item.ExpiresAt = t.Time.AddDate(0, 0, s.RetentionDays).Unix()

@@ -16,6 +16,13 @@ export function fmtUSD(v) {
   return `$${v.toFixed(2)}`;
 }
 
+// fmtMs shows latency: ms under a second, else seconds. Records written before
+// timing was added have no durationMs and show a dash.
+export function fmtMs(ms) {
+  if (ms == null) return '–';
+  return ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`;
+}
+
 const fmtNum = (n) => n.toLocaleString('en-US');
 
 const barColor = { ok: 'bg-emerald-600', warn: 'bg-amber-500', over: 'bg-red-600' };
@@ -149,6 +156,7 @@ export default function UsagePanel({ team, teams: myTeams = [] }) {
             <thead className="text-ink-3 text-left">
               <tr><th className="font-normal py-1">Period</th><th className="font-normal">Team</th>
                 <th className="font-normal">Model</th><th className="font-normal">Tokens</th>
+                <th className="font-normal text-right">Time</th>
                 <th className="font-normal text-right">Cost</th></tr>
             </thead>
             <tbody className="divide-y divide-rule">
@@ -165,6 +173,7 @@ export default function UsagePanel({ team, teams: myTeams = [] }) {
                         <span>{fmtNum(tok)}</span>
                       </div>
                     </td>
+                    <td className="text-right pr-2">{fmtMs(s.durationMs)}</td>
                     <td className="text-right">{fmtUSD(s.costUSD)}</td>
                   </tr>
                 );
@@ -188,7 +197,7 @@ export default function UsagePanel({ team, teams: myTeams = [] }) {
                   <span className="min-w-0 flex-1 truncate text-ink">{q.question}</span>
                   {q.nearLimit && <span className="shrink-0 text-xs text-amber-700">near limit</span>}
                   <span className="shrink-0 text-xs text-ink-3 tabular-nums">
-                    {q.team} · {fmtNum(q.inputTokens + q.outputTokens)} tok · {fmtUSD(q.costUSD)}
+                    {q.team} · {fmtNum(q.inputTokens + q.outputTokens)} tok · {fmtMs(q.durationMs)} · {fmtUSD(q.costUSD)}
                   </span>
                 </button>
                 {open === q.queryId && (
@@ -196,6 +205,7 @@ export default function UsagePanel({ team, teams: myTeams = [] }) {
                     <thead className="text-ink-3 text-left">
                       <tr><th className="font-normal">Step</th><th className="font-normal">Model</th>
                         <th className="font-normal text-right">In</th><th className="font-normal text-right">Out</th>
+                        <th className="font-normal text-right">Time</th>
                         <th className="font-normal text-right">Cost</th></tr>
                     </thead>
                     <tbody>
@@ -205,6 +215,7 @@ export default function UsagePanel({ team, teams: myTeams = [] }) {
                           <td className="truncate max-w-[12rem]">{c.model}</td>
                           <td className="text-right">{fmtNum(c.inputTokens)}</td>
                           <td className="text-right">{fmtNum(c.outputTokens)}</td>
+                          <td className="text-right">{fmtMs(c.durationMs)}</td>
                           <td className="text-right">{fmtUSD(c.costUSD)}</td>
                         </tr>
                       ))}

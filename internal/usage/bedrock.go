@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"log/slog"
 	"strings"
+	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/bedrockruntime"
@@ -39,6 +40,7 @@ func (c Converser) Converse(ctx context.Context, in *bedrockruntime.ConverseInpu
 	}
 	model := aws.ToString(in.ModelId)
 	estimate := Estimate(model, converseText(in))
+	start := time.Now()
 	out, err := c.Next.Converse(ctx, in, opts...)
 	if err != nil {
 		return out, err
@@ -50,7 +52,8 @@ func (c Converser) Converse(ctx context.Context, in *bedrockruntime.ConverseInpu
 	Add(ctx, Call{
 		Caller: c.Caller, Model: model, EstimatedInput: estimate,
 		InputTokens: tokIn, OutputTokens: tokOut,
-		CostUSD: c.Prices.CostOrWarn(c.Log, model, tokIn, tokOut),
+		CostUSD:    c.Prices.CostOrWarn(c.Log, model, tokIn, tokOut),
+		DurationMs: time.Since(start).Milliseconds(),
 	})
 	return out, nil
 }
@@ -93,6 +96,7 @@ func (v Invoker) InvokeModel(ctx context.Context, in *bedrockruntime.InvokeModel
 	_ = json.Unmarshal(in.Body, &req) // estimate only; an unreadable body estimates 0
 	estimate := Estimate(model, req.InputText)
 
+	start := time.Now()
 	out, err := v.Next.InvokeModel(ctx, in, opts...)
 	if err != nil {
 		return out, err
@@ -105,6 +109,7 @@ func (v Invoker) InvokeModel(ctx context.Context, in *bedrockruntime.InvokeModel
 		Caller: v.Caller, Model: model, EstimatedInput: estimate,
 		InputTokens: resp.InputTextTokenCount,
 		CostUSD:     v.Prices.CostOrWarn(v.Log, model, resp.InputTextTokenCount, 0),
+		DurationMs:  time.Since(start).Milliseconds(),
 	})
 	return out, nil
 }
