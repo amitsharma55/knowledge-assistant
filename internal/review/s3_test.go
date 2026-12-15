@@ -183,3 +183,33 @@ func TestS3Store_UnpublishDeletesUploadDoc(t *testing.T) {
 		t.Fatal("upload doc still present after Unpublish")
 	}
 }
+
+// The original lives beside the queue, not in review/<team>/, which List
+// decodes as JSON; a reject empties it so refused content is not kept.
+func TestS3Store_OriginalRoundTripAndRejectClears(t *testing.T) {
+	ctx := context.Background()
+	api := newStubS3()
+	s := NewS3Store(api, "docs")
+	id, err := s.Enqueue(ctx, Item{Team: "coupa", Filename: "a.pdf", Text: "x", Original: []byte("%PDF-1.7")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.Original(ctx, "coupa", id); err != nil || string(got) != "%PDF-1.7" {
+		t.Fatalf("original = %q, %v", got, err)
+	}
+	if _, err := s.Original(ctx, "star", id); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("other team err = %v, want ErrNotFound", err)
+	}
+	if items, err := s.List(ctx, "coupa"); err != nil || len(items) != 1 {
+		t.Fatalf("list = %d items, %v", len(items), err)
+	}
+	if err := s.SetStatus(ctx, "coupa", id, Rejected, ""); err != nil {
+		t.Fatal(err)
+	}
+	if b := api.objects["review/originals/coupa/"+id]; len(b) != 0 {
+		t.Fatalf("rejected original still holds %d bytes", len(b))
+	}
+	if _, err := s.Original(ctx, "coupa", id); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("rejected err = %v, want ErrNotFound", err)
+	}
+}

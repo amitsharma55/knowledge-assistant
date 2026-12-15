@@ -60,7 +60,8 @@ func TestUpload_Persist_CleanEnqueues(t *testing.T) {
 	store := review.NewMemoryStore()
 	h := &UploadHandler{Review: store, Detector: pii.NewRegexDetector(), Log: slog.Default()}
 	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, scopedUpload(t, "runbook.docx", docxOf(t, "Resend the invoice from Coupa.")))
+	doc := docxOf(t, "Resend the invoice from Coupa.")
+	h.ServeHTTP(rec, scopedUpload(t, "runbook.docx", doc))
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("code = %d body = %s", rec.Code, rec.Body.String())
@@ -72,6 +73,9 @@ func TestUpload_Persist_CleanEnqueues(t *testing.T) {
 	}
 	if list, _ := store.List(context.Background(), "coupa"); len(list) != 1 {
 		t.Fatalf("expected 1 pending item, got %d", len(list))
+	}
+	if orig, _ := store.Original(context.Background(), "coupa", resp["reviewId"].(string)); string(orig) != doc {
+		t.Fatalf("original not kept: %d bytes, want %d", len(orig), len(doc))
 	}
 }
 

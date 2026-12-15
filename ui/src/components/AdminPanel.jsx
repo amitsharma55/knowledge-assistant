@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { listPending, approvePending, rejectPending, getPendingText, getUsage } from '../api';
+import { listPending, approvePending, rejectPending, getPendingText, getPendingOriginal, getUsage } from '../api';
 import UsagePanel from './UsagePanel.jsx';
 
 // AdminPanel holds the admin views: the review queue, and token usage when
@@ -103,6 +103,23 @@ function ReviewRow({ item: it, team, busy, onApprove, onReject }) {
   const [open, setOpen] = useState(false);
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState('');
+  const [origError, setOrigError] = useState(null);
+
+  // A PDF opens in a new tab; a .docx downloads, since browsers cannot show it.
+  async function openOriginal() {
+    setOrigError(null);
+    try {
+      const url = URL.createObjectURL(await getPendingOriginal(it.id, team));
+      const a = document.createElement('a');
+      a.href = url;
+      if (/\.pdf$/i.test(it.filename)) a.target = '_blank';
+      else a.download = it.filename;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch (e) {
+      setOrigError(e.message);
+    }
+  }
 
   function togglePreview() {
     if (!open && text === null) {
@@ -124,7 +141,10 @@ function ReviewRow({ item: it, team, busy, onApprove, onReject }) {
         </span>
         <span className="flex gap-2 shrink-0">
           <button onClick={togglePreview} aria-expanded={open} className={`${btn} text-ink-2`}>
-            Preview
+            Preview text
+          </button>
+          <button onClick={openOriginal} className={`${btn} text-ink-2`}>
+            Open original
           </button>
           <button disabled={busy} onClick={onApprove} className={`${btn} text-good`}>
             Approve
@@ -135,6 +155,7 @@ function ReviewRow({ item: it, team, busy, onApprove, onReject }) {
         </span>
       </div>
       {it.note && <p className="text-xs text-ink-2 mt-1">“{it.note}”</p>}
+      {origError && <p role="alert" className="text-xs text-danger mt-1">{origError}</p>}
       {rejecting && (
         <div className="flex items-center gap-2 mt-2">
           <label className="sr-only" htmlFor={`reason-${it.id}`}>Reject reason</label>

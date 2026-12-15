@@ -30,9 +30,31 @@ describe('AdminPanel', () => {
   it('previews an item\'s text', async () => {
     render(<AdminPanel team="coupa" />);
     await screen.findByText(/policy\.pdf/);
-    fireEvent.click(screen.getByText('Preview'));
+    fireEvent.click(screen.getByText('Preview text'));
     await screen.findByText(/Resend the invoice\./);
     expect(api.getPendingText).toHaveBeenCalledWith('x', 'coupa');
+  });
+
+  it('opens a PDF original in a new tab', async () => {
+    vi.spyOn(api, 'getPendingOriginal').mockResolvedValue(new Blob(['%PDF']));
+    URL.createObjectURL = vi.fn(() => 'blob:x');
+    URL.revokeObjectURL = vi.fn();
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function () { click.anchor = this; });
+    render(<AdminPanel team="coupa" />);
+    await screen.findByText(/policy\.pdf/);
+    fireEvent.click(screen.getByText('Open original'));
+    await waitFor(() => expect(click).toHaveBeenCalled());
+    expect(api.getPendingOriginal).toHaveBeenCalledWith('x', 'coupa');
+    expect(click.anchor.target).toBe('_blank');
+    expect(click.anchor.href).toBe('blob:x');
+  });
+
+  it('says so when the original was not kept', async () => {
+    vi.spyOn(api, 'getPendingOriginal').mockRejectedValue(new Error('The original file was not kept for this upload.'));
+    render(<AdminPanel team="coupa" />);
+    await screen.findByText(/policy\.pdf/);
+    fireEvent.click(screen.getByText('Open original'));
+    await screen.findByText(/not kept/);
   });
 
   it('rejects with a reason', async () => {

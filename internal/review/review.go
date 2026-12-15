@@ -32,11 +32,15 @@ var (
 )
 
 type Item struct {
-	ID        string        `json:"id"`
-	Team      string        `json:"team"`
-	Uploader  string        `json:"uploader"`
-	Filename  string        `json:"filename"`
-	Text      string        `json:"-"` // extracted text for ingest; not sent to the UI
+	ID       string `json:"id"`
+	Team     string `json:"team"`
+	Uploader string `json:"uploader"`
+	Filename string `json:"filename"`
+	Text     string `json:"-"` // extracted text for ingest; not sent to the UI
+	// Original is the uploaded file as submitted, so the reviewer can see
+	// layout, tables and images the extracted text drops. Only Enqueue reads
+	// it; Get and List leave it empty (it can be 25 MB): use Store.Original.
+	Original  []byte        `json:"-"`
 	Findings  []pii.Finding `json:"findings"`
 	Status    Status        `json:"status"`
 	Bytes     int           `json:"bytes"`
@@ -56,9 +60,12 @@ type Store interface {
 	List(ctx context.Context, team string) ([]Item, error)
 	Get(ctx context.Context, team, id string) (Item, error)
 	// SetStatus records a decision once; a decided item returns ErrNotPending.
-	// Rejected drops the text so a document refused for its content is not
-	// kept around.
+	// Rejected drops the text and the original so a document refused for its
+	// content is not kept around.
 	SetStatus(ctx context.Context, team, id string, s Status, reason string) error
+	// Original returns the uploaded file; ErrNotFound for another team's id,
+	// a rejected item, or one queued before originals were kept.
+	Original(ctx context.Context, team, id string) ([]byte, error)
 }
 
 // UploadPageID is the PageID an approved upload is indexed under. It equals
@@ -93,18 +100,35 @@ func sortNewestFirst(items []Item) {
 }
 
 type memoryStore struct {
-	mu    sync.Mutex
-	items map[string]Item
+	mu        sync.Mutex
+	items     map[string]Item
+	originals map[string][]byte
 }
 
-func NewMemoryStore() Store { return &memoryStore{items: map[string]Item{}} }
+func NewMemoryStore() Store {
+	return &memoryStore{items: map[string]Item{}, originals: map[string][]byte{}}
+}
 
 func (m *memoryStore) Enqueue(_ context.Context, it Item) (string, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	it = newItem(it)
+	if len(it.Original) > 0 {
+		m.originals[it.ID] = it.Original
+	}
+	it.Original = nil
 	m.items[it.ID] = it
 	return it.ID, nil
+}
+
+func (m *memoryStore) Original(_ context.Context, team, id string) ([]byte, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	b, ok := m.originals[id]
+	if !ok || m.items[id].Team != team {
+		return nil, ErrNotFound
+	}
+	return b, nil
 }
 
 func (m *memoryStore) List(_ context.Context, team string) ([]Item, error) {
@@ -141,6 +165,9 @@ func (m *memoryStore) SetStatus(_ context.Context, team, id string, s Status, re
 		return ErrNotPending
 	}
 	m.items[id] = decide(it, s, reason)
+	if s == Rejected {
+		delete(m.originals, id)
+	}
 	return nil
 }
 

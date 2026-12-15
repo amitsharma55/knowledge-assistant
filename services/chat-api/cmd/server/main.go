@@ -387,6 +387,7 @@ func main() {
 	adminAuthed := authed.With(middleware.RequireAdmin(cfg.AdminUsers))
 	adminAuthed.Get("/v1/admin/pending", adminH.List)
 	adminAuthed.Get("/v1/admin/pending/{id}/text", adminH.Text)
+	adminAuthed.Get("/v1/admin/pending/{id}/original", adminH.Original)
 	adminAuthed.Post("/v1/admin/pending/{id}/approve", adminH.Approve)
 	adminAuthed.Post("/v1/admin/pending/{id}/reject", adminH.Reject)
 

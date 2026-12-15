@@ -69,6 +69,14 @@ export async function getPendingText(id, team) {
   return res.text();
 }
 
+// The uploaded file itself. Fetched as a blob because the request needs the
+// team header, which a plain link cannot send.
+export async function getPendingOriginal(id, team) {
+  const res = await fetch(`/v1/admin/pending/${id}/original`, { headers: headers(team) });
+  if (!res.ok) throw new Error(res.status === 404 ? 'The original file was not kept for this upload.' : 'Could not open the original.');
+  return res.blob();
+}
+
 // Token usage for the Admin Usage tab. params: { from, to, groupBy, team } --
 // unset ones are left to the server's defaults (month to date, by day, the
 // selected team). { enabled: false } means metering is off (local dev).

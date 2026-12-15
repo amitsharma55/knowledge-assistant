@@ -304,3 +304,42 @@ func TestAdmin_Approve_UnpublishesWhenStatusFails(t *testing.T) {
 		})
 	}
 }
+
+func TestAdmin_Original_ServesPDFInlineSandboxed(t *testing.T) {
+	store := review.NewMemoryStore()
+	id, _ := store.Enqueue(context.Background(), review.Item{Team: "coupa", Filename: "a.pdf", Text: "x", Original: []byte("%PDF")})
+	h := &AdminHandler{Review: store, Log: slog.Default()}
+	rec := httptest.NewRecorder()
+	h.Original(rec, adminReq(t, http.MethodGet, id))
+	if rec.Code != http.StatusOK || rec.Body.String() != "%PDF" {
+		t.Fatalf("code = %d body = %q", rec.Code, rec.Body.String())
+	}
+	for k, want := range map[string]string{
+		"Content-Type":            "application/pdf",
+		"Content-Disposition":     `inline; filename=a.pdf`,
+		"X-Content-Type-Options":  "nosniff",
+		"Content-Security-Policy": "sandbox",
+	} {
+		if got := rec.Header().Get(k); got != want {
+			t.Errorf("%s = %q, want %q", k, got, want)
+		}
+	}
+}
+
+func TestAdmin_Original_DocxDownloadsAndOtherTeam404(t *testing.T) {
+	store := review.NewMemoryStore()
+	mine, _ := store.Enqueue(context.Background(), review.Item{Team: "coupa", Filename: "a.docx", Text: "x", Original: []byte("PK")})
+	theirs, _ := store.Enqueue(context.Background(), review.Item{Team: "star", Filename: "b.pdf", Text: "x", Original: []byte("%PDF")})
+	h := &AdminHandler{Review: store, Log: slog.Default()}
+
+	rec := httptest.NewRecorder()
+	h.Original(rec, adminReq(t, http.MethodGet, mine))
+	if d := rec.Header().Get("Content-Disposition"); !strings.HasPrefix(d, "attachment") {
+		t.Fatalf("docx disposition = %q, want attachment", d)
+	}
+	rec = httptest.NewRecorder()
+	h.Original(rec, adminReq(t, http.MethodGet, theirs))
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("other team code = %d, want 404", rec.Code)
+	}
+}

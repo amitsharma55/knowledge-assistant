@@ -40,12 +40,51 @@ type record struct {
 
 func itemKey(team, id string) string { return "review/" + team + "/" + id + ".json" }
 
+// originalKey sits under review/ (the queue's IAM grant covers it) but outside
+// review/<team>/, which List reads as JSON items. Team slugs are a fixed
+// registry, none named "originals".
+func originalKey(team, id string) string { return "review/originals/" + team + "/" + id }
+
+// Enqueue writes the original before the item, so a listed item always has
+// its original; a failed item write leaves only an unreachable stray file.
 func (s *S3Store) Enqueue(ctx context.Context, it Item) (string, error) {
 	it = newItem(it)
+	if len(it.Original) > 0 {
+		key := originalKey(it.Team, it.ID)
+		if _, err := s.api.PutObject(ctx, &s3.PutObjectInput{
+			Bucket: aws.String(s.bucket), Key: aws.String(key), Body: bytes.NewReader(it.Original),
+		}); err != nil {
+			return "", fmt.Errorf("review: write %s/%s: %w", s.bucket, key, err)
+		}
+	}
+	it.Original = nil
 	if err := s.put(ctx, it); err != nil {
 		return "", err
 	}
 	return it.ID, nil
+}
+
+// Original reads the file back. A rejected item's original is an empty object
+// (see SetStatus), which reads as not found.
+func (s *S3Store) Original(ctx context.Context, team, id string) ([]byte, error) {
+	key := originalKey(team, id)
+	out, err := s.api.GetObject(ctx, &s3.GetObjectInput{Bucket: aws.String(s.bucket), Key: aws.String(key)})
+	if err != nil {
+		var nsk *types.NoSuchKey
+		if errors.As(err, &nsk) {
+			return nil, ErrNotFound
+		}
+		return nil, fmt.Errorf("review: read %s/%s: %w", s.bucket, key, err)
+	}
+	defer out.Body.Close()
+	b, err := io.ReadAll(out.Body)
+	if err != nil {
+		return nil, fmt.Errorf("review: read %s/%s: %w", s.bucket, key, err)
+	}
+	if len(b) == 0 {
+		return nil, ErrNotFound
+	}
+	return b, nil
 }
 
 // ponytail: one GetObject per item; fine for a demo queue, add an index object if it grows past a few hundred.
@@ -88,6 +127,16 @@ func (s *S3Store) SetStatus(ctx context.Context, team, id string, st Status, rea
 	}
 	if it.Status != Pending {
 		return ErrNotPending
+	}
+	if st == Rejected {
+		// Emptied, not deleted: chat-api has no DeleteObject on review/, and
+		// a refused document's content must not stay in the bucket.
+		key := originalKey(team, id)
+		if _, err := s.api.PutObject(ctx, &s3.PutObjectInput{
+			Bucket: aws.String(s.bucket), Key: aws.String(key), Body: bytes.NewReader(nil),
+		}); err != nil {
+			return fmt.Errorf("review: clear %s/%s: %w", s.bucket, key, err)
+		}
 	}
 	return s.put(ctx, decide(it, st, reason))
 }

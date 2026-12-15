@@ -132,6 +132,7 @@ func (h *UploadHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			Filename: hdr.Filename,
 			Note:     note,
 			Text:     text,
+			Original: data,
 			Findings: findings, // low-severity only reaches here
 			Bytes:    len(data),
 		})

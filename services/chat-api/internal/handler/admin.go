@@ -6,7 +6,10 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"mime"
 	"net/http"
+	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/example/knowledge-assistant/internal/index"
@@ -96,6 +99,39 @@ func (h *AdminHandler) Text(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	_, _ = io.WriteString(w, review.Body(it))
+}
+
+// Original serves the file as uploaded. kbFormat admits only PDF and .docx,
+// but the bytes are still the uploader's: nosniff and a sandbox CSP keep a
+// crafted file from running as this origin; .docx downloads.
+func (h *AdminHandler) Original(w http.ResponseWriter, r *http.Request) {
+	team, ok := teamOf(w, r)
+	if !ok {
+		return
+	}
+	id := chi.URLParam(r, "id")
+	it, err := h.Review.Get(r.Context(), team, id)
+	if err != nil {
+		h.status404or500(w, err)
+		return
+	}
+	b, err := h.Review.Original(r.Context(), team, id)
+	if err != nil {
+		h.status404or500(w, err)
+		return
+	}
+	disp, ctype := "attachment", "application/octet-stream"
+	switch strings.ToLower(filepath.Ext(it.Filename)) {
+	case ".pdf":
+		disp, ctype = "inline", "application/pdf"
+	case ".docx":
+		ctype = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+	}
+	w.Header().Set("Content-Type", ctype)
+	w.Header().Set("Content-Disposition", mime.FormatMediaType(disp, map[string]string{"filename": it.Filename}))
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Content-Security-Policy", "sandbox")
+	_, _ = w.Write(b)
 }
 
 // Approve indexes the document, publishes it for the reseed, then marks it
