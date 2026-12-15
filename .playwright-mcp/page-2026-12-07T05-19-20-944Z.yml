@@ -1,0 +1,47 @@
+- generic [ref=f32e32]:
+  - banner [ref=f32e33]:
+    - generic [ref=f32e34]:
+      - generic [ref=f32e35]: KA
+      - generic [ref=f32e36]: Knowledge Assistant
+    - generic [ref=f32e37]:
+      - generic [ref=f32e38]: Team
+      - combobox "Team" [ref=f32e39]:
+        - option "Coupa AWS Middleware" [selected]
+        - option "Star"
+        - option "HR"
+    - heading "New chat" [level=1] [ref=f32e40]
+    - button "Admin" [ref=f32e41]
+    - button "New chat" [ref=f32e42]
+  - generic [ref=f32e43]:
+    - complementary "Conversations" [ref=f32e44]:
+      - button "Expand sidebar" [ref=f32e401]
+      - button "Add to knowledge base" [ref=f32e404]
+    - main [ref=f32e363]:
+      - generic [ref=f32e365]:
+        - heading "Ask about your integrations" [level=2] [ref=f32e366]
+        - paragraph [ref=f32e367]: Answers come from your team’s documentation, and every claim links back to the passage behind it. To share a document, use Add to knowledge base.
+        - list [ref=f32e368]:
+          - listitem [ref=f32e369]:
+            - button "What fields does the ServiceNow integration send?" [ref=f32e370]
+          - listitem [ref=f32e371]:
+            - button "What Icertis contracts are synced today with Coupa?" [ref=f32e372]
+          - listitem [ref=f32e373]:
+            - button "List all lambda runs for AVR integration" [ref=f32e374]
+      - generic [ref=f32e375]:
+        - paragraph [ref=f32e376]: Asking Coupa AWS Middleware docs
+        - generic [ref=f32e377]:
+          - textbox "Ask a question" [ref=f32e378]:
+            - /placeholder: Ask about an integration, its fields, its jobs…
+          - button "Send" [disabled] [ref=f32e379]
+        - paragraph [ref=f32e383]: Knowledge Assistant is an AI chatbot and can make mistakes. Verify important information.
+    - complementary "Retrieved passages" [ref=f32e384]:
+      - generic [ref=f32e385]:
+        - generic [ref=f32e386]:
+          - heading "Where this answer came from" [level=2] [ref=f32e387]
+          - button "Hide" [expanded] [ref=f32e388]
+        - paragraph [ref=f32e391]: Ordered by rerank position. The score is vector similarity from retrieval, not the reranker’s judgement, so it does not decide what is sent.
+        - generic [ref=f32e392]:
+          - generic [ref=f32e393]: selected
+          - generic [ref=f32e395]: backfilled
+          - generic [ref=f32e397]: dropped
+      - paragraph [ref=f32e400]: Ask a question and the passages behind the answer appear here, in the order the reranker put them.
