@@ -29,12 +29,13 @@ describe('ContributeDialog', () => {
     expect(screen.getByRole('button', { name: 'Submit' }).disabled).toBe(true);
   });
 
-  it('submits the file with the note and confirms', async () => {
-    open();
+  it('submits the file with the note and hands the filename back', async () => {
+    const onSubmitted = vi.fn();
+    open({ onSubmitted });
     fireEvent.change(screen.getByLabelText(/choose a file/i), { target: { files: [file] } });
     fireEvent.change(screen.getByLabelText(/what should this answer/i), { target: { value: 'Zebra replay steps' } });
     fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
-    await screen.findByText(/sent for review/i);
+    await vi.waitFor(() => expect(onSubmitted).toHaveBeenCalledWith('zebra.docx'));
     expect(api.uploadFile).toHaveBeenCalledWith(file, '', true, 'coupa', 'Zebra replay steps');
   });
 
@@ -44,12 +45,14 @@ describe('ContributeDialog', () => {
     expect(screen.getByText('zebra.docx')).toBeTruthy();
   });
 
-  it('shows the PII refusal inline', async () => {
+  it('shows the PII refusal inline and stays open', async () => {
     api.uploadFile.mockRejectedValue(Object.assign(new Error('contains an SSN; redact it'), { status: 422 }));
-    open();
+    const onSubmitted = vi.fn();
+    open({ onSubmitted });
     fireEvent.change(screen.getByLabelText(/choose a file/i), { target: { files: [file] } });
     fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
     await screen.findByText(/contains an SSN; redact it/);
+    expect(onSubmitted).not.toHaveBeenCalled();
   });
 
   it('opens as a native modal so focus is trapped and the page is inert', () => {

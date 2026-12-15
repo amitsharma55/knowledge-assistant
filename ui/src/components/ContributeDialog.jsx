@@ -7,13 +7,14 @@ const ACCEPT = '.pdf,.docx';
 
 // ContributeDialog adds a document to the team knowledge base. It replaces the composer's
 // "Save to KB" checkbox, which only counted if ticked before picking the file
-// and stayed ticked for the next one.
-export default function ContributeDialog({ team, teamLabel, onClose }) {
+// and stayed ticked for the next one. On success it hands the filename to
+// onSubmitted and the caller closes it: a confirmation line inside a dialog
+// that reset for the next upload read as "nothing happened".
+export default function ContributeDialog({ team, teamLabel, onClose, onSubmitted }) {
   const [file, setFile] = useState(null);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
-  const [sent, setSent] = useState(null);
   const [dragging, setDragging] = useState(false);
   const dialogRef = useRef();
 
@@ -29,7 +30,6 @@ export default function ContributeDialog({ team, teamLabel, onClose }) {
     if (!f) return;
     setFile(f);
     setError(null);
-    setSent(null);
   }
 
   async function submit() {
@@ -37,12 +37,9 @@ export default function ContributeDialog({ team, teamLabel, onClose }) {
     setError(null);
     try {
       await uploadFile(file, '', true, team, note.trim());
-      setSent(file.name);
-      setFile(null);
-      setNote('');
+      onSubmitted(file.name);
     } catch (e) {
       setError(e.message || 'The upload failed.');
-    } finally {
       setBusy(false);
     }
   }
@@ -109,7 +106,6 @@ export default function ContributeDialog({ team, teamLabel, onClose }) {
         <p className="text-xs text-ink-3">An admin reviews it before your team can ask about it.</p>
 
         {error && <p role="alert" className="text-sm text-danger mt-3">{error}</p>}
-        {sent && <p role="status" className="text-sm text-good mt-3">{sent} sent for review.</p>}
 
         <div className="flex justify-end gap-2 mt-4">
           <button onClick={onClose} className={`${btn} text-ink-2 hover:bg-surface-2`}>Cancel</button>

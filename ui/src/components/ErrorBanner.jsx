@@ -1,16 +1,20 @@
-import { AlertIcon, CloseIcon } from '../icons.jsx';
+import { AlertIcon, CheckCircleIcon, CloseIcon } from '../icons.jsx';
 
-export default function ErrorBanner({ message, onDismiss }) {
+// tone="good" is the same strip for confirmations, so a success outlives the
+// dialog that produced it instead of a line nobody noticed inside it.
+export default function ErrorBanner({ message, onDismiss, tone = 'danger' }) {
+  const good = tone === 'good';
+  const Icon = good ? CheckCircleIcon : AlertIcon;
   return (
     <div
-      role="alert"
-      className="flex items-start gap-2 px-4 py-2 bg-danger/5 border-b border-danger/20 text-sm text-ink">
-      <AlertIcon className="w-4 h-4 mt-0.5 shrink-0 text-danger" />
+      role={good ? 'status' : 'alert'}
+      className={`flex items-start gap-2 px-4 py-2 border-b text-sm text-ink ${good ? 'bg-good-bg border-good/30' : 'bg-danger/5 border-danger/20'}`}>
+      <Icon className={`w-4 h-4 mt-0.5 shrink-0 ${good ? 'text-good' : 'text-danger'}`} />
       <p className="flex-1">{message}</p>
       <button
         onClick={onDismiss}
         aria-label="Dismiss this message"
-        className="shrink-0 text-danger hover:text-ink p-1 -m-1">
+        className={`shrink-0 hover:text-ink p-1 -m-1 ${good ? 'text-good' : 'text-danger'}`}>
         <CloseIcon />
       </button>
     </div>

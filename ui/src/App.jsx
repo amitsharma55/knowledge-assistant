@@ -20,6 +20,7 @@ export default function App() {
   const [messages, setMessages] = useState([]);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [contributeOpen, setContributeOpen] = useState(false);
+  const [notice, setNotice] = useState(null);
   // Two states that used to share one `busy` flag with uploads. Conflating them
   // locked the textarea while streaming, so the next question could not be
   // drafted while the current one arrived.
@@ -230,6 +231,7 @@ export default function App() {
         reviewOpen={reviewOpen}
       />
       {error && <ErrorBanner message={error} onDismiss={() => setError(null)} />}
+      {notice && <ErrorBanner tone="good" message={notice} onDismiss={() => setNotice(null)} />}
       <div className="flex flex-1 min-h-0">
         <Sidebar
           chats={chats}
@@ -292,6 +294,10 @@ export default function App() {
           team={team}
           teamLabel={teamDisplayName(team)}
           onClose={() => setContributeOpen(false)}
+          onSubmitted={name => {
+            setContributeOpen(false);
+            setNotice(`"${name}" was sent for review. An admin will approve or reject it before your team can ask about it.`);
+          }}
         />
       )}
     </div>
