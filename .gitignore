@@ -30,3 +30,6 @@ deploy/k8s/.generated/
 
 # Generated graphify knowledge-graph output (regenerable; 1.3MB+ html + cache).
 graphify-out/
+
+# Playwright MCP scratch output (screenshots, page snapshots, console logs).
+.playwright-mcp/
