@@ -170,8 +170,15 @@ func (h *AdminHandler) Approve(w http.ResponseWriter, r *http.Request) {
 		Markdown:  review.Body(it),
 		UpdatedAt: time.Now(),
 	}
-	if _, err := ingest.Ingest(r.Context(), page, h.Embedder, h.Indexer); err != nil {
+	n, err := ingest.Ingest(r.Context(), page, h.Embedder, h.Indexer)
+	if err != nil {
 		http.Error(w, "index failed: "+err.Error(), http.StatusBadGateway)
+		return
+	}
+	if n == 0 {
+		// Reporting success here would tell the admin the doc is live when no
+		// question can find it; not publishing keeps the reseed from carrying it.
+		http.Error(w, "no indexable text in this document; reject it and ask for a re-upload", http.StatusUnprocessableEntity)
 		return
 	}
 	if h.Publish != nil {

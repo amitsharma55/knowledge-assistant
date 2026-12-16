@@ -145,6 +145,34 @@ func TestAdmin_Approve_PublishesAfterIndex(t *testing.T) {
 	}
 }
 
+// An approve that indexes nothing must not report success: the admin would
+// think the doc is live while no question can ever find it.
+func TestAdmin_Approve_NoChunks422StaysPending(t *testing.T) {
+	store := review.NewMemoryStore()
+	id, _ := store.Enqueue(context.Background(), review.Item{Team: "coupa", Filename: "a.pdf", Text: ""})
+	var events []string
+	h := &AdminHandler{
+		Review: store, Indexer: bulkServer(t, &events), Embedder: stubEmbedder{}, Log: slog.Default(),
+		Publish: func(_ context.Context, it review.Item) error {
+			events = append(events, "publish:"+it.ID)
+			return nil
+		},
+	}
+	rec := httptest.NewRecorder()
+	h.Approve(rec, adminReq(t, http.MethodPost, id))
+	if rec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("code = %d, want 422", rec.Code)
+	}
+	for _, e := range events {
+		if strings.HasPrefix(e, "publish:") {
+			t.Fatalf("published a doc with no chunks; the reseed would carry it forever")
+		}
+	}
+	if got, _ := store.Get(context.Background(), "coupa", id); got.Status != review.Pending {
+		t.Fatalf("status = %q, want still pending", got.Status)
+	}
+}
+
 func TestAdmin_Approve_PublishFails502StaysPending(t *testing.T) {
 	store := review.NewMemoryStore()
 	id, _ := store.Enqueue(context.Background(), review.Item{Team: "coupa", Filename: "a.pdf", Text: "x"})

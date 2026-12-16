@@ -82,11 +82,18 @@ func UploadKey(it Item) string { return it.Team + "/uploads/" + it.ID + ".md" }
 // Body is the markdown that gets indexed. Extracted text rarely has an H1, and
 // without one the reseed would title the doc "uploads/<uuid>"; the filename
 // H1 gives the same title at approve time and at reseed.
+// The docx/PDF extractors flatten to one line, so a leading "#" there is not
+// a heading: kept, the chunker reads the whole doc as a title and indexes
+// nothing. Only multi-line text keeps its own H1.
 func Body(it Item) string {
-	if strings.HasPrefix(it.Text, "# ") {
+	if strings.HasPrefix(it.Text, "# ") && strings.Contains(it.Text, "\n") {
 		return it.Text
 	}
-	return "# " + it.Filename + "\n\n" + it.Text
+	text := it.Text
+	if !strings.Contains(text, "\n") {
+		text = strings.TrimLeft(text, "# ")
+	}
+	return "# " + it.Filename + "\n\n" + text
 }
 
 // Document is the S3 object for an approved upload: front matter carries the

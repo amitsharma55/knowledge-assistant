@@ -116,6 +116,15 @@ func TestBody_KeepsExistingH1(t *testing.T) {
 	}
 }
 
+// The docx/PDF extractors flatten to one line, so markdown-looking text
+// arrives as "# A  ## B - x". Kept as-is the chunker reads it all as a
+// heading and indexes nothing.
+func TestBody_FlattenedHeadingBecomesText(t *testing.T) {
+	if got := Body(Item{Filename: "a.docx", Text: "# Pets  ## Rules - Use form PET-7."}); got != "# a.docx\n\nPets  ## Rules - Use form PET-7." {
+		t.Fatalf("Body = %q", got)
+	}
+}
+
 func TestDocumentAndKey(t *testing.T) {
 	it := Item{ID: "ID", Team: "coupa", Filename: "a.pdf", Text: "x"}
 	if d := Document(it); !strings.HasPrefix(d, "---\nurl: upload://ID/a.pdf\n---\n") || !strings.HasSuffix(d, Body(it)) {
