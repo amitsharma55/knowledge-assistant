@@ -25,7 +25,8 @@ export function fmtMs(ms) {
 
 const fmtNum = (n) => n.toLocaleString('en-US');
 
-const barColor = { ok: 'bg-emerald-600', warn: 'bg-amber-500', over: 'bg-red-600' };
+const barColor = { ok: 'bg-good', warn: 'bg-accent-edge', over: 'bg-danger' };
+const levelText = { ok: '', warn: 'text-accent font-medium', over: 'text-danger font-medium' };
 
 function LimitBar({ testId, label, used, limit, fraction, fmt }) {
   const level = limitLevel(used, limit, fraction);
@@ -34,12 +35,12 @@ function LimitBar({ testId, label, used, limit, fraction, fmt }) {
     <div data-testid={testId} data-level={level} className="min-w-0">
       <div className="flex justify-between text-xs text-ink-2 mb-0.5">
         <span>{label}</span>
-        <span className={level === 'over' ? 'text-red-700 font-medium' : ''}>
+        <span className={levelText[level]}>
           {fmt(used)} / {fmt(limit)}
         </span>
       </div>
-      <div className="h-1.5 rounded bg-surface-2 border border-rule overflow-hidden">
-        <div className={`h-full ${barColor[level]}`} style={{ width: `${pct}%` }} />
+      <div className="h-1.5 rounded-full bg-surface-2 overflow-hidden">
+        <div className={`h-full rounded-full ${barColor[level]}`} style={{ width: `${pct}%` }} />
       </div>
     </div>
   );
@@ -108,7 +109,7 @@ function LimitForm({ t, limit, rate, onSave, onCancel }) {
           ? `Linked: daily tokens × ${days} days × $${rate.toFixed(2)} per 1M tokens (this team's actual rate, last 30 days). Change either one.`
           : 'No priced usage in the last 30 days, so there is no rate to link them: set both.'}
       </p>
-      {err && <p role="alert" className="col-span-3 text-xs text-red-700">{err}</p>}
+      {err && <p role="alert" className="col-span-3 text-xs text-danger">{err}</p>}
     </form>
   );
 }
@@ -200,7 +201,7 @@ export default function UsagePanel({ team, teams: myTeams = [] }) {
       .catch((e) => setError(e.message || 'Could not load usage.'));
   }, [team, from, to, groupBy, scope, reload]);
 
-  if (error) return <p className="p-3 text-xs text-red-700">{error}</p>;
+  if (error) return <p className="p-3 text-xs text-danger">{error}</p>;
   if (!data?.enabled) return <p className="p-3 text-sm text-ink-3">Loading usage…</p>;
 
   const { totals, limits, series, queries } = data;
@@ -332,7 +333,7 @@ export default function UsagePanel({ team, teams: myTeams = [] }) {
                   aria-expanded={open === q.queryId}
                   className="w-full flex items-center gap-2 py-1.5 text-left text-sm hover:bg-surface-2">
                   <span className="min-w-0 flex-1 truncate text-ink">{q.question}</span>
-                  {q.nearLimit && <span className="shrink-0 text-xs text-amber-700">near limit</span>}
+                  {q.nearLimit && <span className="shrink-0 text-xs text-accent">near limit</span>}
                   <span className="shrink-0 text-xs text-ink-3 tabular-nums">
                     {q.team} · {fmtNum(q.inputTokens + q.outputTokens)} tok · {fmtMs(q.durationMs)} · {fmtUSD(q.costUSD)}
                   </span>

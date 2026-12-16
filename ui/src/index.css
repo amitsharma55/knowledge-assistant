@@ -27,12 +27,47 @@
   --color-mute: #697280;
   --color-mute-bg: #E4E7EA;
 
+  /* The floating composer and hovered cards. */
+  --shadow-float: 0 1px 2px rgb(18 22 28 / 0.04), 0 8px 24px rgb(18 22 28 / 0.06);
+
   --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-serif: "IBM Plex Serif", Georgia, "Times New Roman", serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
+/* Dark mode: theme.js sets data-theme on <html> from the saved choice, else
+   the OS setting. Every component draws from the tokens above, so swapping
+   their values is the whole theme; @theme puts them on :root inside a layer,
+   and this unlayered rule wins. Text on bg-ink uses text-surface, never
+   text-white, or it would vanish once ink turns light. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-paper: #0E1115;
+  --color-surface: #151920;
+  --color-surface-2: #1C2129;
+  --color-ink: #E8EAED;
+  --color-ink-2: #B9BFC8;
+  --color-ink-3: #9098A3;
+  --color-rule: #252B34;
+  --color-rule-2: #343C47;
+  --color-accent: #E3AD52;
+  --color-accent-tint: #3A2C12;
+  --color-accent-edge: #8E6A28;
+  --color-good: #5BC596;
+  --color-good-bg: #163326;
+  --color-danger: #F97066;
+  --color-info: #8DB8EC;
+  --color-info-bg: #172A40;
+  --color-mute: #9098A3;
+  --color-mute-bg: #252B34;
+}
+
 html, body, #root { height: 100%; }
+/* One short fade for every hover/selection change; instant swaps read as
+   flicker. The reduced-motion rule below cuts it to nothing. */
+:where(a, button, select, input, textarea, summary) {
+  transition: color 150ms, background-color 150ms, border-color 150ms, box-shadow 150ms, opacity 150ms;
+}
 body {
   margin: 0;
   background: var(--color-paper);
@@ -41,11 +76,15 @@ body {
 }
 
 /* Several interactive elements here are custom (ladder rows, the rail strip)
-   and would inherit nothing once Preflight removes the UA outline. */
-:where(a, button, select, textarea, input, [tabindex]):focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
-  border-radius: 3px;
+   and would inherit nothing once Preflight removes the UA outline. In the base
+   layer so a utility can opt out: unlayered, it beat focus:outline-none and
+   drew a second box inside the composer, which shows focus on its own edge. */
+@layer base {
+  :where(a, button, select, textarea, input, [tabindex]):focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+    border-radius: 3px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

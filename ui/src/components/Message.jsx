@@ -69,9 +69,13 @@ function CopyButton({ text }) {
       type="button"
       onClick={copy}
       aria-label="Copy answer"
-      className="mt-3 inline-flex items-center gap-1.5 text-xs px-2 py-1 rounded-md border border-rule-2 text-ink-2 hover:bg-surface-2 hover:text-ink">
-      {copied ? <CheckIcon className="w-3.5 h-3.5 text-good" /> : <CopyIcon className="w-3.5 h-3.5" />}
-      <span aria-live="polite">{copied ? 'Copied' : 'Copy'}</span>
+      title={copied ? 'Copied' : 'Copy'}
+      /* Quiet until the reader is on this answer; focus brings it up too, so
+         keyboard users are not left with a faint target. */
+      className="mt-2 w-8 h-8 inline-flex items-center justify-center rounded-lg text-ink-3 opacity-40
+                 group-hover:opacity-100 focus-visible:opacity-100 hover:bg-surface-2 hover:text-ink">
+      {copied ? <CheckIcon className="w-4 h-4 text-good" /> : <CopyIcon className="w-4 h-4" />}
+      <span aria-live="polite" className="sr-only">{copied ? 'Copied' : 'Copy'}</span>
     </button>
   );
 }
@@ -82,7 +86,7 @@ export default function Message({ role, content, citations, streaming, retrievin
       <div className="px-4 sm:px-10 pt-8">
         <div className="max-w-[46rem] mx-auto">
           <p className="text-xs text-ink-3 mb-1.5">You asked</p>
-          <h2 className="font-serif text-[22px] leading-tight font-semibold text-balance tracking-tight">
+          <h2 className="font-serif text-2xl leading-tight font-semibold text-balance tracking-tight">
             {content}
           </h2>
         </div>
@@ -106,7 +110,7 @@ export default function Message({ role, content, citations, streaming, retrievin
 
   return (
     <div className="px-4 sm:px-10 pt-4 pb-2">
-      <div className="max-w-[46rem] mx-auto">
+      <div className="group max-w-[46rem] mx-auto">
         {retrieving && !content ? (
           <p className="text-sm text-ink-3 flex items-center gap-2 py-2">
             <span className="w-3 h-3 rounded-full border-2 border-rule-2 border-t-ink-3 animate-spin" />
@@ -148,20 +152,26 @@ export default function Message({ role, content, citations, streaming, retrievin
         {content && !streaming && <CopyButton text={content} />}
 
         {sources.length ? (
-          <div className="mt-6 pt-3.5 border-t border-rule text-xs text-ink-2">
-            <h3 className="text-xs font-semibold mb-2">Sources</h3>
-            <ul className="space-y-1">
+          <div className="mt-5">
+            <h3 className="text-xs font-semibold text-ink-2 mb-2.5">Sources</h3>
+            {/* Each section keeps its amber [n], the same mark as in the
+                answer, so a marker visibly matches its passage. */}
+            <ul className="grid gap-2 grid-cols-[repeat(auto-fill,minmax(14rem,1fr))]">
               {sources.map((doc, i) => (
-                <li key={i}>
+                <li key={i}
+                    className="relative flex flex-col gap-0.5 px-3 py-2.5 rounded-[10px] border border-rule bg-surface
+                               hover:border-ink-3 hover:shadow-float">
+                  {/* The whole card is the click target; the link stays the
+                      title alone so its accessible name is the document. */}
                   <a href={doc.url} target="_blank" rel="noreferrer"
-                     className="text-ink underline underline-offset-2">
+                     className="text-[13px] font-medium text-ink leading-snug after:absolute after:inset-0 after:rounded-[10px]">
                     {doc.title}
                   </a>
-                  <span className="ml-1.5 font-mono text-[11px] text-ink-3">
+                  <span className="text-xs text-ink-3">
                     {doc.sections.map((s, j) => (
                       <span key={j}>
                         {j > 0 && ' · '}
-                        {s.numbers.map((n) => `[${n}]`).join('')}
+                        <span className="font-mono text-accent">{s.numbers.map((n) => `[${n}]`).join('')}</span>
                         {s.label ? ` ${s.label}` : ''}
                       </span>
                     ))}

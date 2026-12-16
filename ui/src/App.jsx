@@ -222,13 +222,23 @@ export default function App() {
     return teams.find(t => t.slug === slug)?.displayName ?? slug;
   }
 
+  const composer = (
+    <Composer
+      onSend={send}
+      onStop={stop}
+      streaming={streaming}
+      disabled={!team}
+      teamLabel={team ? teamDisplayName(team) : null}
+      hero={messages.length === 0}
+    />
+  );
+
   if (!accepted) return <DisclaimerGate onAccept={() => setAccepted(true)} />;
 
   return (
     <div className="flex flex-col h-full">
       <TopBar
         title={reviewOpen ? 'Admin' : (currentChat?.title || 'New chat')}
-        onNewChat={newChat}
         teams={teams}
         team={team}
         onTeamChange={setTeam}
@@ -245,6 +255,7 @@ export default function App() {
           onSelect={setCurrentChatId}
           onDelete={onDelete}
           onContribute={() => setContributeOpen(true)}
+          onNewChat={newChat}
         />
         <main className="flex-1 flex flex-col min-w-0">
           {reviewOpen ? (
@@ -262,24 +273,21 @@ export default function App() {
             activeChunkId={activeChunkId}
             onSelectChunk={selectChunk}
             summary={summary}
+            composer={messages.length === 0 ? composer : null}
           />
           {suggestions.length > 0 && (
-            <div className="flex flex-wrap gap-2 px-3 pt-2">
+            <div className="px-4 sm:px-10 pt-2 bg-surface">
+              <div className="max-w-[46rem] mx-auto flex flex-wrap gap-2">
               {suggestions.map(s => (
                 <button key={s.team} onClick={() => setTeam(s.team)}
                   className="text-xs px-2 py-1 rounded border border-accent-edge bg-accent-tint/40 text-ink hover:bg-accent-tint">
                   No results here — {s.matches} match{s.matches === 1 ? '' : 'es'} in {teamDisplayName(s.team)}. Switch?
                 </button>
               ))}
+              </div>
             </div>
           )}
-          <Composer
-            onSend={send}
-            onStop={stop}
-            streaming={streaming}
-            disabled={!team}
-            teamLabel={team ? teamDisplayName(team) : null}
-          />
+          {messages.length > 0 && composer}
           </>
           )}
         </main>
