@@ -53,9 +53,9 @@ func TestAuthorize(t *testing.T) {
 
 func TestDefaultInfosDisplayNames(t *testing.T) {
 	want := map[string]string{
-		"coupa": "Coupa AWS Middleware",
+		"coupa": "Coupa",
 		"star":  "Star",
-		"hr":    "HR",
+		"hr":    "Workday",
 	}
 	infos := DefaultInfos()
 	if len(infos) != len(want) {

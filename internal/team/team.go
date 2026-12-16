@@ -76,9 +76,9 @@ func ApplyMetadata(infos []Info, meta map[string]Metadata) []Info {
 // DefaultInfos is the team set for this phase.
 func DefaultInfos() []Info {
 	return []Info{
-		{Slug: "coupa", DisplayName: "Coupa AWS Middleware"},
+		{Slug: "coupa", DisplayName: "Coupa"},
 		{Slug: "star", DisplayName: "Star"},
-		{Slug: "hr", DisplayName: "HR"},
+		{Slug: "hr", DisplayName: "Workday"},
 	}
 }
 
