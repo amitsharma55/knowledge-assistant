@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { getUsage } from '../api';
+import { getUsage, setUsageLimit } from '../api';
 
 // limitLevel says how close usage is to a limit: 'warn' from the alarm
 // fraction (the same point the CloudWatch alarm fires), 'over' at 100%.
@@ -45,6 +45,127 @@ function LimitBar({ testId, label, used, limit, fraction, fmt }) {
   );
 }
 
+// linkedCost and linkedTokens keep a limit's two halves consistent: monthly
+// cost is the daily token limit used every day of the month at the team's
+// actual rate (USD per 1M tokens). Admins set one; the other follows.
+export function linkedCost(dailyTokens, days, rate) {
+  return Math.max(0.01, Math.round(dailyTokens * days * rate / 1e6 * 100) / 100);
+}
+
+export function linkedTokens(monthlyCostUSD, days, rate) {
+  return Math.max(1, Math.round(monthlyCostUSD * 1e6 / (days * rate)));
+}
+
+// daysThisMonth is the UTC month, the one the monthly bar counts.
+const daysThisMonth = (d = new Date()) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+
+// LimitForm edits one team's limits in place of its bars. With a rate,
+// editing either field recalculates the other.
+function LimitForm({ t, limit, rate, onSave, onCancel }) {
+  const days = daysThisMonth();
+  const [daily, setDaily] = useState(limit?.dailyTokens ?? '');
+  const [monthly, setMonthly] = useState(limit?.monthlyCostUSD ?? '');
+  const onDaily = (v) => {
+    setDaily(v);
+    if (rate && Number(v) > 0) setMonthly(linkedCost(Number(v), days, rate));
+  };
+  const onMonthly = (v) => {
+    setMonthly(v);
+    if (rate && Number(v) > 0) setDaily(linkedTokens(Number(v), days, rate));
+  };
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(null);
+  const input = 'h-7 w-full border border-rule-2 rounded-md px-2 bg-surface text-ink text-xs tabular-nums';
+
+  async function submit(e) {
+    e.preventDefault();
+    setBusy(true);
+    setErr(null);
+    try {
+      await onSave({ dailyTokens: Number(daily), monthlyCostUSD: Number(monthly) });
+    } catch (ex) {
+      setErr(ex.message || 'Could not save the limit.');
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={submit} className="col-span-3 grid grid-cols-[1fr_1fr_auto] gap-3 items-end">
+      <label className="flex flex-col gap-0.5 text-xs text-ink-2">Daily tokens
+        <input type="number" min="1" step="1" required value={daily} onChange={(e) => onDaily(e.target.value)}
+          aria-label={`${t} daily tokens`} className={input} />
+      </label>
+      <label className="flex flex-col gap-0.5 text-xs text-ink-2">Monthly cost (USD)
+        <input type="number" min="0.01" step="0.01" required value={monthly} onChange={(e) => onMonthly(e.target.value)}
+          aria-label={`${t} monthly cost`} className={input} />
+      </label>
+      <div className="flex gap-1">
+        <button type="submit" disabled={busy} className="h-7 px-2 rounded-md bg-ink text-surface text-xs disabled:opacity-50">Save</button>
+        <button type="button" onClick={onCancel} className="h-7 px-2 rounded-md text-xs text-ink-2 hover:text-ink">Cancel</button>
+      </div>
+      <p data-testid={`limit-${t}-basis`} className="col-span-3 text-xs text-ink-3">
+        {rate
+          ? `Linked: daily tokens × ${days} days × $${rate.toFixed(2)} per 1M tokens (this team's actual rate, last 30 days). Change either one.`
+          : 'No priced usage in the last 30 days, so there is no rate to link them: set both.'}
+      </p>
+      {err && <p role="alert" className="col-span-3 text-xs text-red-700">{err}</p>}
+    </form>
+  );
+}
+
+// PriceBasis shows the rates every cost on this tab was computed with
+// (KA_MODEL_PRICES), so an admin can see where a dollar figure comes from.
+function PriceBasis({ prices = {}, asOf }) {
+  const models = Object.keys(prices).sort();
+  return (
+    <details data-testid="price-basis" className="rounded-xl border border-rule bg-surface shadow-sm px-4 py-3 text-xs text-ink-2">
+      <summary className="cursor-pointer text-sm font-semibold text-ink">How cost is calculated
+        <span className="block text-xs font-normal text-ink-3 mt-0.5">The prices behind every dollar figure on this page.</span>
+      </summary>
+      <p className="mt-2">
+        Cost = input tokens × input price + output tokens × output price, per 1M tokens, using AWS Bedrock list
+        prices{asOf ? ` as of ${asOf}` : ''}. It is an estimate, not your AWS bill. Each query is priced when it
+        is answered, so a price change does not reprice older queries. Models not listed here are counted as $0.
+      </p>
+      {models.length === 0 ? (
+        <p className="mt-2 text-ink-3">No model prices are configured, so every cost shows $0.</p>
+      ) : (
+        <table className="mt-2 w-full tabular-nums">
+          <thead className="text-ink-3 text-left">
+            <tr><th className="font-normal">Model</th><th className="font-normal text-right">Input / 1M</th>
+              <th className="font-normal text-right">Output / 1M</th></tr>
+          </thead>
+          <tbody>
+            {models.map((m) => (
+              <tr key={m} className="text-ink">
+                <td className="py-0.5 pr-2 truncate max-w-[16rem]">{m}</td>
+                <td className="text-right">${prices[m].in.toFixed(2)}</td>
+                <td className="text-right">${prices[m].out.toFixed(2)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </details>
+  );
+}
+
+// Section is one titled card of the Usage tab: a plain-language title, one
+// line saying what the numbers are, then the content. An optional note sits
+// at the bottom for caveats that should not compete with the title.
+function Section({ id, title, description, note, children }) {
+  return (
+    <section aria-labelledby={id} className="rounded-xl border border-rule bg-surface shadow-sm px-4 py-3">
+      <header className="mb-3">
+        <h3 id={id} className="text-sm font-semibold text-ink">{title}</h3>
+        {description && <p className="text-xs text-ink-3 mt-0.5">{description}</p>}
+      </header>
+      {children}
+      {note && <p className="mt-3 pt-2 border-t border-rule text-xs text-ink-3">{note}</p>}
+    </section>
+  );
+}
+
 function Card({ label, testId, value }) {
   return (
     <div className="flex-1 rounded-xl border border-rule bg-surface shadow-sm px-4 py-3">
@@ -66,6 +187,8 @@ export default function UsagePanel({ team, teams: myTeams = [] }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [open, setOpen] = useState(null);
+  const [editing, setEditing] = useState(null);
+  const [reload, setReload] = useState(0);
 
   useEffect(() => {
     if (!team) return;
@@ -73,13 +196,15 @@ export default function UsagePanel({ team, teams: myTeams = [] }) {
     getUsage(team, { from, to, groupBy, team: scope })
       .then(setData)
       .catch((e) => setError(e.message || 'Could not load usage.'));
-  }, [team, from, to, groupBy, scope]);
+  }, [team, from, to, groupBy, scope, reload]);
 
   if (error) return <p className="p-3 text-xs text-red-700">{error}</p>;
   if (!data?.enabled) return <p className="p-3 text-sm text-ink-3">Loading usage…</p>;
 
   const { totals, limits, series, queries } = data;
-  const teams = [...new Set([...Object.keys(limits), ...series.map((s) => s.team)])].sort();
+  // Teams in scope are listed even with no usage yet, so a limit can be set first.
+  const inScope = scope === 'all' ? (myTeams.length ? myTeams.map((t) => t.slug) : [team]) : [scope];
+  const teams = [...new Set([...inScope, ...Object.keys(limits), ...series.map((s) => s.team)])].sort();
   const maxTokens = Math.max(1, ...series.map((s) => s.inputTokens + s.outputTokens));
   // One fixed height: a native <select> is taller than a date input, which is
   // what pushed Teams out of line with From/To and Day/Month.
@@ -122,15 +247,19 @@ export default function UsagePanel({ team, teams: myTeams = [] }) {
       </div>
 
       {teams.length > 0 && (
-        <section>
-          <h3 className="text-xs font-semibold text-ink-2 mb-1.5">Limits · today and this month</h3>
+        <Section id="usage-limits" title="Team limits"
+          description="Tokens used today and cost so far this month, against each team's limit. Bars turn amber when close and red when over."
+          note="Email alerts still use the limits set in Terraform; changes here update this view only.">
           <ul className="space-y-2">
             {teams.map((t) => {
               const l = limits[t];
               return (
-                <li key={t} data-testid={`limit-${t}`} className="grid grid-cols-[5rem_1fr_1fr] gap-3 items-center">
+                <li key={t} data-testid={`limit-${t}`} className="grid grid-cols-[5rem_1fr_1fr_auto] gap-3 items-center">
                   <span className="text-sm text-ink">{t}</span>
-                  {l ? (
+                  {editing === t ? (
+                    <LimitForm t={t} limit={l} rate={data.rates?.[t]} onCancel={() => setEditing(null)}
+                      onSave={async (v) => { await setUsageLimit(team, t, v); setEditing(null); setReload((n) => n + 1); }} />
+                  ) : l ? (
                     <>
                       <LimitBar testId={`limit-${t}-daily`} label="Today" used={l.todayTokens}
                         limit={l.dailyTokens} fraction={l.alarmFraction} fmt={(n) => `${fmtNum(n)} tok`} />
@@ -140,15 +269,19 @@ export default function UsagePanel({ team, teams: myTeams = [] }) {
                   ) : (
                     <span className="col-span-2 text-xs text-ink-3">No limit set</span>
                   )}
+                  {editing !== t && (
+                    <button onClick={() => setEditing(t)} aria-label={`${l ? 'Edit' : 'Set'} ${t} limit`}
+                      className="h-7 px-2.5 rounded-md border border-rule-2 bg-surface text-xs text-ink-2 hover:text-ink hover:bg-surface-2">{l ? 'Edit' : 'Set'}</button>
+                  )}
                 </li>
               );
             })}
           </ul>
-        </section>
+        </Section>
       )}
 
-      <section>
-        <h3 className="text-xs font-semibold text-ink-2 mb-1.5">By {groupBy} · team · model</h3>
+      <Section id="usage-breakdown" title="Usage breakdown"
+        description={`Tokens, model time and cost for each ${groupBy}, split by team and model.`}>
         {series.length === 0 ? (
           <p className="text-sm text-ink-3">No usage in this range.</p>
         ) : (
@@ -181,10 +314,12 @@ export default function UsagePanel({ team, teams: myTeams = [] }) {
             </tbody>
           </table>
         )}
-      </section>
+      </Section>
 
-      <section>
-        <h3 className="text-xs font-semibold text-ink-2 mb-1.5">Recent queries</h3>
+      <PriceBasis prices={data.prices} asOf={data.pricesAsOf} />
+
+      <Section id="usage-queries" title="Recent queries"
+        description="The newest 100 questions in this range. Select one to see the cost of each step.">
         {queries.length === 0 ? (
           <p className="text-sm text-ink-3">No queries in this range.</p>
         ) : (
@@ -226,7 +361,7 @@ export default function UsagePanel({ team, teams: myTeams = [] }) {
             ))}
           </ul>
         )}
-      </section>
+      </Section>
     </div>
   );
 }

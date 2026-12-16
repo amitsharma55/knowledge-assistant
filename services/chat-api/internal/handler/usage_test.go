@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/go-chi/chi/v5"
+
 	"github.com/example/knowledge-assistant/internal/team"
 	"github.com/example/knowledge-assistant/internal/usage"
 	"github.com/example/knowledge-assistant/services/chat-api/internal/middleware"
@@ -29,6 +31,20 @@ type stubQuerier struct {
 	items map[string][]usagestore.Item // by team
 	calls []queryCall
 	err   error
+	saved usage.Limits // limits set from the Usage tab
+}
+
+func (s *stubQuerier) Limits(context.Context) (usage.Limits, error) { return s.saved, s.err }
+
+func (s *stubQuerier) SetLimit(_ context.Context, team string, l usage.Limit) error {
+	if s.err != nil {
+		return s.err
+	}
+	if s.saved == nil {
+		s.saved = usage.Limits{}
+	}
+	s.saved[team] = l
+	return nil
 }
 
 func (s *stubQuerier) Query(_ context.Context, team string, from, to time.Time) ([]usagestore.Item, error) {
@@ -72,7 +88,10 @@ type usageResp struct {
 		OutputTokens int     `json:"outputTokens"`
 		CostUSD      float64 `json:"costUSD"`
 	} `json:"totals"`
-	Limits map[string]struct {
+	Prices     usage.Prices       `json:"prices"`
+	PricesAsOf string             `json:"pricesAsOf"`
+	Rates      map[string]float64 `json:"rates"`
+	Limits     map[string]struct {
 		DailyTokens    int     `json:"dailyTokens"`
 		TodayTokens    int     `json:"todayTokens"`
 		MonthlyCostUSD float64 `json:"monthlyCostUSD"`
@@ -294,5 +313,75 @@ func TestUsageDaysInLocalTimeLimitsInUTC(t *testing.T) {
 	if c := q.calls[0]; !c.from.Equal(time.Date(2026, 12, 1, 0, 0, 0, 0, central)) ||
 		!c.to.Equal(time.Date(2026, 12, 7, 0, 0, 0, 0, central).Add(-time.Nanosecond)) {
 		t.Fatalf("range = %v..%v, want Central Dec 1 through the end of Central Dec 6", c.from, c.to)
+	}
+}
+
+func TestUsageSavedLimitOverridesTerraform(t *testing.T) {
+	q := &stubQuerier{saved: usage.Limits{"star": {DailyTokens: 50, MonthlyCostUSD: 3}}}
+	limits := usage.Limits{"star": {DailyTokens: 1000, MonthlyCostUSD: 10}, "coupa": {DailyTokens: 7, MonthlyCostUSD: 7}}
+	_, body, _ := getUsage(t, newUsageHandler(q, limits), "team=all")
+	if s := body.Limits["star"]; s.DailyTokens != 50 || s.MonthlyCostUSD != 3 {
+		t.Fatalf("star = %+v, want the saved 50 / $3 over Terraform's", s)
+	}
+	if c := body.Limits["coupa"]; c.DailyTokens != 7 {
+		t.Fatalf("coupa = %+v, want Terraform's 7 when nothing is saved", c)
+	}
+}
+
+func putLimit(t *testing.T, h *UsageHandler, slug, body string) int {
+	t.Helper()
+	rr := chi.NewRouter()
+	rr.Put("/v1/admin/usage/limits/{team}", h.SetLimit)
+	r := httptest.NewRequest(http.MethodPut, "/v1/admin/usage/limits/"+slug, strings.NewReader(body))
+	rec := httptest.NewRecorder()
+	rr.ServeHTTP(rec, r.WithContext(usageReq(t, "").Context()))
+	return rec.Code
+}
+
+func TestSetLimit(t *testing.T) {
+	q := &stubQuerier{}
+	h := newUsageHandler(q, nil)
+	if code := putLimit(t, h, "coupa", `{"dailyTokens": 2000, "monthlyCostUSD": 4.5}`); code != http.StatusNoContent {
+		t.Fatalf("code = %d, want 204", code)
+	}
+	if got := q.saved["coupa"]; got != (usage.Limit{DailyTokens: 2000, MonthlyCostUSD: 4.5}) {
+		t.Fatalf("saved = %+v", q.saved)
+	}
+	for _, c := range []struct {
+		team, body string
+		want       int
+	}{
+		{"hr", `{"dailyTokens": 1, "monthlyCostUSD": 1}`, http.StatusForbidden},
+		{"star", `{"dailyTokens": 0, "monthlyCostUSD": 1}`, http.StatusBadRequest},
+		{"star", `{"dailyTokens": 1}`, http.StatusBadRequest},
+		{"star", `nope`, http.StatusBadRequest},
+	} {
+		if code := putLimit(t, h, c.team, c.body); code != c.want {
+			t.Errorf("%s %s: code = %d, want %d", c.team, c.body, code, c.want)
+		}
+	}
+}
+
+func TestUsageReturnsThePriceBasis(t *testing.T) {
+	h := newUsageHandler(&stubQuerier{}, nil)
+	h.Prices, h.PricesAsOf = usage.Prices{"claude": {In: 3.3, Out: 16.5}}, "2026-12-04"
+	_, body, _ := getUsage(t, h, "")
+	if body.Prices["claude"] != (usage.Price{In: 3.3, Out: 16.5}) || body.PricesAsOf != "2026-12-04" {
+		t.Fatalf("prices = %+v as of %q, want the configured ones", body.Prices, body.PricesAsOf)
+	}
+}
+
+func TestUsageRateIsCostPerMillionTokensOverThirtyDays(t *testing.T) {
+	q := &stubQuerier{items: map[string][]usagestore.Item{"star": {
+		item("star", "a", now.Add(-time.Hour), claude(900_000, 100_000, 4)),     // 1M tokens, $4
+		item("star", "b", now.AddDate(0, 0, -20), claude(500_000, 500_000, 6)),  // last month, in window
+		item("star", "old", now.AddDate(0, 0, -45), claude(1_000_000, 0, 1000)), // outside 30 days
+	}}}
+	_, body, _ := getUsage(t, newUsageHandler(q, nil), "team=all")
+	if got := body.Rates["star"]; got != 5 {
+		t.Fatalf("star rate = %v, want 5 ($10 over 2M tokens)", got)
+	}
+	if _, ok := body.Rates["coupa"]; ok {
+		t.Fatalf("rates = %+v, want none for coupa: no usage, so no rate to link limits by", body.Rates)
 	}
 }

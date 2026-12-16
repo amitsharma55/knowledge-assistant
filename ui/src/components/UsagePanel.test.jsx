@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, fireEvent, cleanup, within } from '@testing-library/react';
-import UsagePanel, { limitLevel, fmtUSD, fmtMs } from './UsagePanel.jsx';
+import UsagePanel, { limitLevel, fmtUSD, fmtMs, linkedCost, linkedTokens } from './UsagePanel.jsx';
 import AdminPanel from './AdminPanel.jsx';
 import * as api from '../api.js';
 
@@ -13,6 +13,9 @@ const usage = {
   limits: {
     star: { dailyTokens: 1000, todayTokens: 850, monthlyCostUSD: 10, monthCostUSD: 11, alarmFraction: 0.8 },
   },
+  prices: { 'us.anthropic.claude-sonnet-4-6': { in: 3.3, out: 16.5 } },
+  pricesAsOf: '2026-12-04',
+  rates: { star: 5 },
   series: [
     { period: '2026-12-04', team: 'star', model: 'claude', inputTokens: 4000, outputTokens: 400, costUSD: 0.04 },
     { period: '2026-12-04', team: 'coupa', model: 'gpt', inputTokens: 300, outputTokens: 50, costUSD: 0.0012 },
@@ -52,6 +55,14 @@ describe('fmtUSD', () => {
   });
 });
 
+describe('linkedCost / linkedTokens', () => {
+  it('convert a daily token limit to a monthly cost at a rate, and back', () => {
+    expect(linkedCost(100_000, 30, 5)).toBe(15);        // 3M tokens at $5/1M
+    expect(linkedTokens(15, 30, 5)).toBe(100_000);
+    expect(linkedCost(1, 30, 5)).toBe(0.01);            // never below the form minimum
+  });
+});
+
 describe('fmtMs', () => {
   it('shows ms under a second, seconds above, and a dash for old records', () => {
     expect(fmtMs(850)).toBe('850 ms');
@@ -81,6 +92,57 @@ describe('UsagePanel', () => {
     render(<UsagePanel team="star" />);
     const row = await screen.findByTestId('limit-coupa');
     expect(within(row).getByText(/no limit/i)).toBeTruthy();
+  });
+
+  it('edits a team limit and reloads', async () => {
+    vi.spyOn(api, 'setUsageLimit').mockResolvedValue();
+    render(<UsagePanel team="star" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit star limit' }));
+    expect(screen.getByLabelText('star daily tokens').value).toBe('1000');
+    fireEvent.change(screen.getByLabelText('star daily tokens'), { target: { value: '5000' } });
+    const monthly = Number(screen.getByLabelText('star monthly cost').value); // linked at the star rate
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(api.setUsageLimit).toHaveBeenCalledWith('star', 'star', { dailyTokens: 5000, monthlyCostUSD: monthly }));
+    await waitFor(() => expect(api.getUsage).toHaveBeenCalledTimes(2));
+    expect(screen.queryByLabelText('star daily tokens')).toBeNull();
+  });
+
+  it('recalculates monthly cost from daily tokens and back at the team rate', async () => {
+    render(<UsagePanel team="star" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit star limit' }));
+    const days = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() + 1, 0)).getUTCDate();
+    fireEvent.change(screen.getByLabelText('star daily tokens'), { target: { value: '100000' } });
+    expect(Number(screen.getByLabelText('star monthly cost').value)).toBeCloseTo(days * 0.5);
+    fireEvent.change(screen.getByLabelText('star monthly cost'), { target: { value: String(days) } });
+    expect(screen.getByLabelText('star daily tokens').value).toBe('200000');
+    expect(screen.getByTestId('limit-star-basis').textContent).toMatch(/\$5\.00 per 1M/);
+  });
+
+  it('leaves both fields manual when the team has no rate', async () => {
+    render(<UsagePanel team="star" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Set coupa limit' }));
+    fireEvent.change(screen.getByLabelText('coupa daily tokens'), { target: { value: '100' } });
+    expect(screen.getByLabelText('coupa monthly cost').value).toBe('');
+    expect(screen.getByTestId('limit-coupa-basis').textContent).toMatch(/set both/);
+  });
+
+  it('keeps the form open with the error when saving fails', async () => {
+    vi.spyOn(api, 'setUsageLimit').mockRejectedValue(new Error('usage store unavailable'));
+    render(<UsagePanel team="star" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Set coupa limit' }));
+    fireEvent.change(screen.getByLabelText('coupa daily tokens'), { target: { value: '10' } });
+    fireEvent.change(screen.getByLabelText('coupa monthly cost'), { target: { value: '1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect((await screen.findByRole('alert')).textContent).toMatch(/unavailable/);
+  });
+
+  it('shows the prices and date cost is based on', async () => {
+    render(<UsagePanel team="star" />);
+    const basis = await screen.findByTestId('price-basis');
+    expect(basis.textContent).toMatch(/as of 2026-12-04/);
+    expect(within(basis).getByText('us.anthropic.claude-sonnet-4-6')).toBeTruthy();
+    expect(within(basis).getByText('$3.30')).toBeTruthy();
+    expect(within(basis).getByText('$16.50')).toBeTruthy();
   });
 
   it('expands a query into its per-step calls', async () => {

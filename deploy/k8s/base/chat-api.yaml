@@ -44,6 +44,8 @@ spec:
             # List API for us-east-1 on 2026-12-04. Sonnet 4.6 on a us. profile
             # is $3.30/$16.50 (global. would be $3/$15). A model missing here
             # records cost 0 with one WARN; re-check when a model changes.
+            - name: KA_MODEL_PRICES_AS_OF
+              value: "2026-12-04" # update with KA_MODEL_PRICES; the Usage tab shows it
             - name: KA_MODEL_PRICES
               value: '{"us.anthropic.claude-sonnet-4-6":{"in":3.3,"out":16.5},"openai.gpt-oss-20b-1:0":{"in":0.07,"out":0.3},"amazon.titan-embed-text-v2:0":{"in":0.02,"out":0}}'
             # Admin allowlist for the /v1/admin review queue (upload-review

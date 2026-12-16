@@ -399,11 +399,13 @@ func main() {
 	if err != nil {
 		log.Error("usage: load America/Chicago, falling back to UTC days", "err", err)
 	}
-	usageH := &handler.UsageHandler{Limits: usageCfg.Limits, AlarmFraction: cfg.UsageAlarmFraction, Loc: central, Log: log}
+	usageH := &handler.UsageHandler{Limits: usageCfg.Limits, AlarmFraction: cfg.UsageAlarmFraction,
+		Prices: usageCfg.Prices, PricesAsOf: cfg.ModelPricesAsOf, Loc: central, Log: log}
 	if usageCfg.Store != nil {
 		usageH.Store = usageCfg.Store
 	}
 	adminAuthed.Method(http.MethodGet, "/v1/admin/usage", usageH)
+	adminAuthed.Put("/v1/admin/usage/limits/{team}", usageH.SetLimit)
 	if repository != nil {
 		ch := &handler.ChatsHandler{Repo: repository, Log: log}
 		authed.Get("/v1/chats", ch.List)

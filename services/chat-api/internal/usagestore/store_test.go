@@ -234,3 +234,34 @@ func TestQueryRejectsInvertedRange(t *testing.T) {
 		t.Fatal("from after to should be an error")
 	}
 }
+
+func TestSetLimitThenLimitsRoundTrips(t *testing.T) {
+	db := &stubDynamo{}
+	s := &Store{DB: db, Table: "t"}
+	if err := s.SetLimit(context.Background(), "star", usage.Limit{DailyTokens: 5000, MonthlyCostUSD: 12.5}); err != nil {
+		t.Fatal(err)
+	}
+	if pk := db.put.Item["pk"].(*ddbtypes.AttributeValueMemberS).Value; pk != limitsPK {
+		t.Fatalf("pk = %q, want %q: a TEAM# key would mix limits into usage months", pk, limitsPK)
+	}
+	// Feed the written item back through Query, as DynamoDB would.
+	got, err := (&Store{DB: limitsDynamo{db.put.Item}, Table: "t"}).Limits(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := (usage.Limit{DailyTokens: 5000, MonthlyCostUSD: 12.5}); got["star"] != want || len(got) != 1 {
+		t.Fatalf("limits = %+v, want star %+v", got, want)
+	}
+}
+
+type limitsDynamo struct {
+	item map[string]ddbtypes.AttributeValue
+}
+
+func (limitsDynamo) PutItem(context.Context, *dynamodb.PutItemInput, ...func(*dynamodb.Options)) (*dynamodb.PutItemOutput, error) {
+	return &dynamodb.PutItemOutput{}, nil
+}
+
+func (l limitsDynamo) Query(context.Context, *dynamodb.QueryInput, ...func(*dynamodb.Options)) (*dynamodb.QueryOutput, error) {
+	return &dynamodb.QueryOutput{Items: []map[string]ddbtypes.AttributeValue{l.item}}, nil
+}

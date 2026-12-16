@@ -103,6 +103,7 @@ type Config struct {
 	// which exits on bad JSON. UsageAlarmFraction is the share of a limit that
 	// counts as "approaching" on the Usage tab, matching the alarms.
 	ModelPrices        string
+	ModelPricesAsOf    string // KA_MODEL_PRICES_AS_OF: when the prices were read off the price list; shown on the Usage tab
 	TeamUsageLimits    string
 	UsageAlarmFraction float64
 	// Trace turns on per-query pipeline detail in the log: every retrieved
@@ -172,6 +173,7 @@ func Load() Config {
 		UsageTable:         os.Getenv("KA_USAGE_TABLE"),
 		UsageRetentionDays: envInt("KA_USAGE_RETENTION_DAYS", 400),
 		ModelPrices:        os.Getenv("KA_MODEL_PRICES"),
+		ModelPricesAsOf:    os.Getenv("KA_MODEL_PRICES_AS_OF"),
 		TeamUsageLimits:    os.Getenv("KA_TEAM_USAGE_LIMITS"),
 		UsageAlarmFraction: envFloat("KA_USAGE_ALARM_FRACTION", 0.8),
 

@@ -2,10 +2,15 @@ package handler
 
 import (
 	"context"
+	"encoding/json"
+	"io"
 	"log/slog"
 	"net/http"
+	"slices"
 	"sort"
 	"time"
+
+	"github.com/go-chi/chi/v5"
 
 	"github.com/example/knowledge-assistant/internal/team"
 	"github.com/example/knowledge-assistant/internal/usage"
@@ -13,9 +18,12 @@ import (
 	"github.com/example/knowledge-assistant/services/chat-api/internal/usagestore"
 )
 
-// UsageQuerier reads usage records; usagestore.Store implements it.
+// UsageQuerier reads usage records and the limits set in the Usage tab;
+// usagestore.Store implements it.
 type UsageQuerier interface {
 	Query(ctx context.Context, team string, from, to time.Time) ([]usagestore.Item, error)
+	Limits(ctx context.Context) (usage.Limits, error)
+	SetLimit(ctx context.Context, team string, l usage.Limit) error
 }
 
 // UsageHandler serves GET /v1/admin/usage for the Admin panel's Usage tab.
@@ -30,8 +38,10 @@ type UsageQuerier interface {
 // would disagree with when the alarm fires.
 type UsageHandler struct {
 	Store         UsageQuerier // nil -> {"enabled": false}; the UI hides the tab
-	Limits        usage.Limits
+	Limits        usage.Limits // Terraform's; a limit saved from the Usage tab overrides it
 	AlarmFraction float64
+	Prices        usage.Prices // shown so admins can see what cost is based on
+	PricesAsOf    string
 	Loc           *time.Location   // nil -> UTC
 	Now           func() time.Time // nil -> time.Now
 	Log           *slog.Logger
@@ -41,6 +51,9 @@ const (
 	maxRecentQueries = 100
 	// maxRange bounds one request's reads: every month in range is a Query.
 	maxRange = 366 * 24 * time.Hour
+	// rateDays is the window a team's $/token rate is averaged over: long
+	// enough to smooth one heavy day, short enough to follow a model change.
+	rateDays = 30
 )
 
 type usageTotals struct {
@@ -75,8 +88,15 @@ type usageResponse struct {
 	GroupBy string               `json:"groupBy"`
 	Totals  usageTotals          `json:"totals"`
 	Limits  map[string]teamLimit `json:"limits"`
-	Series  []usagePoint         `json:"series"`
-	Queries []usagestore.Item    `json:"queries"`
+	// Prices are USD per 1M tokens, the rates every cost here was computed with.
+	Prices     usage.Prices `json:"prices"`
+	PricesAsOf string       `json:"pricesAsOf"`
+	// Rates is each team's actual USD per 1M tokens over the last rateDays
+	// (its own model and input/output mix). The Usage tab uses it to keep a
+	// limit's daily tokens and monthly cost consistent. Absent: no priced usage.
+	Rates   map[string]float64 `json:"rates"`
+	Series  []usagePoint       `json:"series"`
+	Queries []usagestore.Item  `json:"queries"`
 }
 
 func (h *UsageHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -133,7 +153,13 @@ func (h *UsageHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	resp := usageResponse{
 		Enabled: true, From: from.Format("2006-01-02"), To: toDay.Format("2006-01-02"), GroupBy: groupBy,
-		Limits: map[string]teamLimit{}, Series: []usagePoint{}, Queries: []usagestore.Item{},
+		Limits: map[string]teamLimit{}, Prices: h.Prices, PricesAsOf: h.PricesAsOf, Rates: map[string]float64{}, Series: []usagePoint{}, Queries: []usagestore.Item{},
+	}
+	saved, err := h.Store.Limits(r.Context())
+	if err != nil {
+		h.Log.Error("usage limits query failed", "err", err)
+		http.Error(w, "usage store unavailable", http.StatusBadGateway)
+		return
 	}
 	type seriesKey struct{ period, team, model string }
 	points := map[seriesKey]*usagePoint{}
@@ -165,24 +191,47 @@ func (h *UsageHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 
 		// Limits always describe today and this month -- what the alarms
-		// watch -- whatever range was asked for.
-		lim, ok := h.Limits[t]
-		if !ok {
-			continue
+		// watch -- whatever range was asked for. The same read gives the
+		// team's rate over the last rateDays, which may start last month.
+		rateFrom := today.AddDate(0, 0, -rateDays)
+		readFrom := monthStart
+		if rateFrom.Before(readFrom) {
+			readFrom = rateFrom
 		}
-		mtd, err := h.Store.Query(r.Context(), t, monthStart, now)
+		recent, err := h.Store.Query(r.Context(), t, readFrom, now)
 		if err != nil {
 			h.Log.Error("usage month-to-date query failed", "err", err, "team", t)
 			http.Error(w, "usage store unavailable", http.StatusBadGateway)
 			return
 		}
-		tl := teamLimit{DailyTokens: lim.DailyTokens, MonthlyCostUSD: lim.MonthlyCostUSD, AlarmFraction: h.AlarmFraction}
-		for _, it := range mtd {
-			tl.MonthCostUSD += it.CostUSD
+		var tl teamLimit
+		var rateTokens int
+		var rateCost float64
+		for _, it := range recent {
+			tok := it.InputTokens + it.OutputTokens
+			if !it.Time.Before(rateFrom) {
+				rateTokens += tok
+				rateCost += it.CostUSD
+			}
+			if !it.Time.Before(monthStart) {
+				tl.MonthCostUSD += it.CostUSD
+			}
 			if !it.Time.Before(today) {
-				tl.TodayTokens += it.InputTokens + it.OutputTokens
+				tl.TodayTokens += tok
 			}
 		}
+		if rateTokens > 0 && rateCost > 0 {
+			resp.Rates[t] = rateCost / float64(rateTokens) * 1e6
+		}
+
+		lim, ok := saved[t]
+		if !ok {
+			lim, ok = h.Limits[t]
+		}
+		if !ok {
+			continue
+		}
+		tl.DailyTokens, tl.MonthlyCostUSD, tl.AlarmFraction = lim.DailyTokens, lim.MonthlyCostUSD, h.AlarmFraction
 		resp.Limits[t] = tl
 	}
 
@@ -204,6 +253,34 @@ func (h *UsageHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		resp.Queries = resp.Queries[:maxRecentQueries]
 	}
 	writeJSON(w, resp)
+}
+
+// SetLimit serves PUT /v1/admin/usage/limits/{team}: an admin sets a team's
+// limits from the Usage tab. Only for a team the caller belongs to, like
+// reading its usage. It changes the tab's bars, not the CloudWatch alarm,
+// whose threshold stays usage_team_limits in Terraform.
+func (h *UsageHandler) SetLimit(w http.ResponseWriter, r *http.Request) {
+	if h.Store == nil {
+		http.Error(w, "token metering is off; limits cannot be saved", http.StatusNotFound)
+		return
+	}
+	t := chi.URLParam(r, "team")
+	allowed, _ := middleware.AllowedFromContext(r.Context())
+	if !slices.ContainsFunc(allowed, func(a team.Team) bool { return a.Slug() == t }) {
+		http.Error(w, "not a member of that team", http.StatusForbidden)
+		return
+	}
+	var body teamLimit
+	if err := json.NewDecoder(io.LimitReader(r.Body, 4<<10)).Decode(&body); err != nil || body.DailyTokens <= 0 || body.MonthlyCostUSD <= 0 {
+		http.Error(w, `want {"dailyTokens": n, "monthlyCostUSD": x}, both positive`, http.StatusBadRequest)
+		return
+	}
+	if err := h.Store.SetLimit(r.Context(), t, usage.Limit{DailyTokens: body.DailyTokens, MonthlyCostUSD: body.MonthlyCostUSD}); err != nil {
+		h.Log.Error("usage set limit failed", "err", err, "team", t)
+		http.Error(w, "usage store unavailable", http.StatusBadGateway)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // usageTeams resolves the team parameter against what the caller may see.

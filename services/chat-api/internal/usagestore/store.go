@@ -179,6 +179,57 @@ func (s *Store) Query(ctx context.Context, team string, from, to time.Time) ([]I
 	return items, nil
 }
 
+// limitsPK holds the limits admins set in the Usage tab, one item per team.
+// It cannot collide with usage partitions, which all start "TEAM#". These
+// override usage_team_limits for the tab only: the CloudWatch alarms keep the
+// Terraform thresholds.
+const limitsPK = "LIMITS"
+
+type limitItem struct {
+	PK string `json:"pk"`
+	SK string `json:"sk"` // team slug
+	usage.Limit
+}
+
+// SetLimit saves team's limit, replacing any earlier one.
+func (s *Store) SetLimit(ctx context.Context, team string, l usage.Limit) error {
+	av, err := attributevalue.MarshalMapWithOptions(limitItem{PK: limitsPK, SK: team, Limit: l}, jsonTags)
+	if err != nil {
+		return fmt.Errorf("usagestore: encode limit: %w", err)
+	}
+	if _, err := s.DB.PutItem(ctx, &dynamodb.PutItemInput{TableName: aws.String(s.Table), Item: av}); err != nil {
+		return fmt.Errorf("usagestore: put limit for %s: %w", team, err)
+	}
+	return nil
+}
+
+// Limits returns every limit set in the Usage tab, by team.
+func (s *Store) Limits(ctx context.Context) (usage.Limits, error) {
+	in := &dynamodb.QueryInput{
+		TableName:                 aws.String(s.Table),
+		KeyConditionExpression:    aws.String("pk = :pk"),
+		ExpressionAttributeValues: map[string]ddbtypes.AttributeValue{":pk": &ddbtypes.AttributeValueMemberS{Value: limitsPK}},
+	}
+	out := usage.Limits{}
+	for {
+		page, err := s.DB.Query(ctx, in)
+		if err != nil {
+			return nil, fmt.Errorf("usagestore: query limits: %w", err)
+		}
+		for _, av := range page.Items {
+			var it limitItem
+			if err := attributevalue.UnmarshalMapWithOptions(av, &it, jsonTagsDecode); err != nil {
+				return nil, fmt.Errorf("usagestore: decode limit: %w", err)
+			}
+			out[it.SK] = it.Limit
+		}
+		if page.LastEvaluatedKey == nil {
+			return out, nil
+		}
+		in.ExclusiveStartKey = page.LastEvaluatedKey
+	}
+}
+
 func (s *Store) logger() *slog.Logger {
 	if s.Log != nil {
 		return s.Log

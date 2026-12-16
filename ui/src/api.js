@@ -87,6 +87,17 @@ export async function getUsage(team, params = {}) {
   return res.json();
 }
 
+// Set a team's usage limits from the Usage tab. They change the tab's bars,
+// not the CloudWatch alarm, which keeps the Terraform threshold.
+export async function setUsageLimit(team, limitTeam, { dailyTokens, monthlyCostUSD }) {
+  const res = await fetch(`/v1/admin/usage/limits/${encodeURIComponent(limitTeam)}`, {
+    method: 'PUT',
+    headers: { ...headers(team), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ dailyTokens, monthlyCostUSD }),
+  });
+  if (!res.ok) throw new Error(await res.text());
+}
+
 // streamChat POSTs a message and yields SSE events one at a time.
 // Consumer handles { type: 'chat'|'retrieval'|'citation'|'token'|'suggestion'|'done'|'error', data }.
 // `signal` aborts the request; the caller is expected to swallow the resulting
