@@ -28,3 +28,17 @@ route a ticket to the right group.
   escalation of anything assigned to WG3333.
 - Business-hours questions go to `#hr-operations`; payroll-affecting issues are
   escalated to the HR Operations manager.
+
+## Source code repositories
+
+The Workday integrations are kept in one GitLab group. Use these links when you
+need the code, merge requests, or pipeline history for a Workday integration.
+
+- **GitLab group:** https://gitlab.example.com/integrations/workday
+- **Main repository:** https://gitlab.example.com/integrations/workday/workday-integrations
+- **Workday to ADP tax integration:** https://gitlab.example.com/integrations/workday/workday-adp-tax
+- **Workday to Coupa employee integration:** https://gitlab.example.com/integrations/workday/workday-coupa-employee
+- **Payroll integration:** https://gitlab.example.com/integrations/workday/workday-payroll
+- **Default branch:** `main`; merges to `main` run the GitLab CI pipeline that
+  deploys to the Workday implementation tenant first
+- **Repository owner:** Dana Osei (WG3333)

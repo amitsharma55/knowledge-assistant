@@ -34,6 +34,9 @@ type Info struct {
 	// Contact is the owning/on-call contact. Config-driven; stored for display,
 	// not yet surfaced in answers.
 	Contact string
+	// GitHubRepo ("owner/name") backs "what changed in the repo" questions.
+	// Empty disables commit lookup for the team.
+	GitHubRepo string
 }
 
 // Metadata is the per-team ticket configuration overlaid onto Info at startup.
@@ -42,6 +45,7 @@ type Info struct {
 type Metadata struct {
 	ServiceNowGroup string `json:"serviceNowGroup"`
 	Contact         string `json:"contact"`
+	GitHubRepo      string `json:"githubRepo"`
 }
 
 // ParseMetadata reads a JSON object of team slug -> Metadata. An empty string is
@@ -68,6 +72,7 @@ func ApplyMetadata(infos []Info, meta map[string]Metadata) []Info {
 		if md, ok := meta[out[i].Slug]; ok {
 			out[i].ServiceNowGroup = md.ServiceNowGroup
 			out[i].Contact = md.Contact
+			out[i].GitHubRepo = md.GitHubRepo
 		}
 	}
 	return out
