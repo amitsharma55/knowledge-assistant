@@ -284,3 +284,65 @@ func (c Client) CountOpenedSince(ctx context.Context, group, windowKey string, d
 	}
 	return n, nil
 }
+
+// VulnTable is the demo stand-in for Vulnerability Response's
+// sn_vul_vulnerable_item (scripts/servicenow_vulns.py creates it). It extends
+// task, so number/state/assignment_group/due_date are stock; the scanner fields
+// are u_ columns. Pointing at the real table means remapping those columns.
+const VulnTable = "u_vulnerable_item"
+
+// Vuln is one vulnerable item as summarized for the user.
+type Vuln struct {
+	Number, ShortDescription, State, Risk, CVSS, CVE, Asset, Component, FixedIn, Scanner, OpenedOn, DueOn, URL string
+}
+
+// OpenVulns returns up to limit active vulnerable items for the assignment
+// group, soonest due first, so an overdue or about-to-breach item leads.
+func (c Client) OpenVulns(ctx context.Context, group string, limit int) ([]Vuln, error) {
+	u, err := url.Parse(strings.TrimSuffix(c.BaseURL, "/") + "/api/now/table/" + VulnTable)
+	if err != nil {
+		return nil, fmt.Errorf("servicenow: parse base url %q: %w", c.BaseURL, err)
+	}
+	q := url.Values{}
+	q.Set("sysparm_query", "assignment_group.name="+group+"^active=true^ORDERBYdue_date")
+	q.Set("sysparm_limit", strconv.Itoa(limit))
+	q.Set("sysparm_display_value", "true")
+	q.Set("sysparm_fields", "number,short_description,state,u_risk_rating,u_cvss,u_cve,u_asset,u_component,u_fixed_in,u_source,opened_at,due_date,sys_id")
+	u.RawQuery = q.Encode()
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	if err != nil {
+		return nil, fmt.Errorf("servicenow: %w", err)
+	}
+	req.SetBasicAuth(c.User, c.Password)
+	req.Header.Set("Accept", "application/json")
+
+	resp, err := c.client().Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("servicenow: GET vulnerable items: %w", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 300 {
+		body, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
+		return nil, fmt.Errorf("servicenow: %s returned %d: %s (run scripts/servicenow_vulns.py to create the table)",
+			u.Path, resp.StatusCode, strings.TrimSpace(string(body)))
+	}
+	var out struct {
+		Result []map[string]string `json:"result"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+		return nil, fmt.Errorf("servicenow: decode vulnerable items: %w", err)
+	}
+	base := strings.TrimSuffix(c.BaseURL, "/")
+	vs := make([]Vuln, 0, len(out.Result))
+	for _, r := range out.Result {
+		vs = append(vs, Vuln{
+			Number: r["number"], ShortDescription: r["short_description"], State: r["state"],
+			Risk: r["u_risk_rating"], CVSS: r["u_cvss"], CVE: r["u_cve"], Asset: r["u_asset"],
+			Component: r["u_component"], FixedIn: r["u_fixed_in"], Scanner: r["u_source"],
+			OpenedOn: r["opened_at"], DueOn: r["due_date"],
+			URL: base + "/" + VulnTable + ".do?sys_id=" + r["sys_id"],
+		})
+	}
+	return vs, nil
+}

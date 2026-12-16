@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 
+	"github.com/example/knowledge-assistant/internal/github"
 	"github.com/example/knowledge-assistant/internal/rag"
 	"github.com/example/knowledge-assistant/internal/servicenow"
 	"github.com/example/knowledge-assistant/internal/team"
@@ -76,4 +77,48 @@ func (s ticketSource) Create(ctx context.Context, t team.Team, d rag.TicketDraft
 		OpenedOn:         inc.OpenedOn,
 		URL:              inc.URL,
 	}, nil
+}
+
+// vulnSource adapts the ServiceNow client to rag.VulnSource, scoped by the
+// team's assignment group like tickets.
+type vulnSource struct {
+	reg *team.Registry
+	cli interface {
+		OpenVulns(ctx context.Context, group string, limit int) ([]servicenow.Vuln, error)
+	}
+}
+
+func (s vulnSource) OpenVulns(ctx context.Context, t team.Team, limit int) ([]rag.Vuln, error) {
+	group := s.reg.Info(t).ServiceNowGroup
+	if group == "" {
+		return nil, rag.ErrTeamNotConfigured
+	}
+	vs, err := s.cli.OpenVulns(ctx, group, limit)
+	out := make([]rag.Vuln, len(vs))
+	for i, v := range vs {
+		out[i] = rag.Vuln(v)
+	}
+	return out, err
+}
+
+// commitSource adapts the GitHub client to rag.CommitSource via the team's
+// githubRepo.
+type commitSource struct {
+	reg *team.Registry
+	cli interface {
+		Recent(ctx context.Context, repo string, n int) ([]github.Commit, error)
+	}
+}
+
+func (s commitSource) Recent(ctx context.Context, t team.Team, n int) ([]rag.Commit, error) {
+	repo := s.reg.Info(t).GitHubRepo
+	if repo == "" {
+		return nil, rag.ErrTeamNotConfigured
+	}
+	cs, err := s.cli.Recent(ctx, repo, n)
+	out := make([]rag.Commit, len(cs))
+	for i, c := range cs {
+		out[i] = rag.Commit(c)
+	}
+	return out, err
 }

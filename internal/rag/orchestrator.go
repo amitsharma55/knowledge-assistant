@@ -61,6 +61,12 @@ type Orchestrator struct {
 	// TicketLimit caps how many open tickets are fetched and summarized.
 	// Zero means 5.
 	TicketLimit int
+	// Vulns, when set, answers vulnerability questions from the team's live
+	// ServiceNow vulnerable items. Nil sends them to normal retrieval.
+	Vulns VulnSource
+	// Commits, when set, answers "what changed in the repo" from the team's
+	// GitHub commits. Nil sends them to normal retrieval.
+	Commits CommitSource
 }
 
 func (o *Orchestrator) logger() *slog.Logger {
@@ -134,6 +140,16 @@ func (o *Orchestrator) Answer(ctx context.Context, question string, history []Tu
 		}
 		out <- StreamEvent{Type: "done"}
 		return nil
+	}
+
+	// Vulnerability and commit questions go to their live systems. Checked
+	// before the ticket count/read gates so "vulnerability tickets this week"
+	// reads the vuln table, not incidents.
+	if o.Vulns != nil && isVulnQuery(question) {
+		return o.answerVulns(ctx, question, history, scope, out)
+	}
+	if o.Commits != nil && isCommitQuery(question) {
+		return o.answerCommits(ctx, question, history, scope, out)
 	}
 
 	// A date-scoped count ("how many opened since last week") is answered by an

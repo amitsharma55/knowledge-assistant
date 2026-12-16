@@ -19,6 +19,7 @@ import (
 	"github.com/example/knowledge-assistant/internal/chunker"
 	"github.com/example/knowledge-assistant/internal/classify"
 	"github.com/example/knowledge-assistant/internal/embed"
+	"github.com/example/knowledge-assistant/internal/github"
 	"github.com/example/knowledge-assistant/internal/index"
 	"github.com/example/knowledge-assistant/internal/osclient"
 	"github.com/example/knowledge-assistant/internal/pii"
@@ -242,6 +243,23 @@ func main() {
 		log.Warn("KA_RETRIEVE_MODE=dual has no effect while KA_REWRITE_MODE is off")
 	}
 
+	meta, err := team.ParseMetadata(cfg.TeamMetadata)
+	if err != nil {
+		log.Error("team metadata", "err", err)
+		os.Exit(2)
+	}
+	metaRegistry := team.NewRegistry(team.ApplyMetadata(team.DefaultInfos(), meta))
+
+	// GitHub commit lookup is on when any team names a githubRepo in
+	// KA_TEAM_METADATA; otherwise commit phrasing is a normal document question.
+	for _, in := range metaRegistry.All() {
+		if in.GitHubRepo != "" {
+			orch.Commits = commitSource{reg: metaRegistry, cli: github.Client{Token: os.Getenv("KA_GITHUB_TOKEN"), HTTP: &http.Client{Timeout: 15 * time.Second}}}
+			log.Info("github commit lookup enabled")
+			break
+		}
+	}
+
 	// Live ServiceNow ticket lookup. Off by default: Tickets stays nil and
 	// ticket phrasing is answered as a normal document question. When on, the
 	// password resolves from Secrets Manager (AWS) or the env (local dev), and
@@ -265,21 +283,14 @@ func main() {
 			log.Error("KA_SERVICENOW_MODE=on but URL, user, or password is missing")
 			os.Exit(2)
 		}
-		meta, err := team.ParseMetadata(cfg.TeamMetadata)
-		if err != nil {
-			log.Error("team metadata", "err", err)
-			os.Exit(2)
+		snCli := servicenow.Client{
+			BaseURL:  cfg.ServiceNowURL,
+			User:     cfg.ServiceNowUser,
+			Password: pw,
+			HTTP:     &http.Client{Timeout: cfg.ServiceNowTimeout},
 		}
-		registry := team.NewRegistry(team.ApplyMetadata(team.DefaultInfos(), meta))
-		orch.Tickets = ticketSource{
-			reg: registry,
-			cli: servicenow.Client{
-				BaseURL:  cfg.ServiceNowURL,
-				User:     cfg.ServiceNowUser,
-				Password: pw,
-				HTTP:     &http.Client{Timeout: cfg.ServiceNowTimeout},
-			},
-		}
+		orch.Tickets = ticketSource{reg: metaRegistry, cli: snCli}
+		orch.Vulns = vulnSource{reg: metaRegistry, cli: snCli}
 		orch.TicketLimit = cfg.ServiceNowLimit
 		log.Info("servicenow ticket lookup enabled", "url", cfg.ServiceNowURL, "user", cfg.ServiceNowUser)
 

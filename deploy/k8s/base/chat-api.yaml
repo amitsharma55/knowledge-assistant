@@ -88,7 +88,7 @@ spec:
             # Must match foundation's servicenow_secret_name.
             - { name: KA_SERVICENOW_SECRET_ID, value: ka/servicenow-password }
             - name: KA_TEAM_METADATA
-              value: '{"coupa":{"serviceNowGroup":"Coupa AWS Middleware"},"star":{"serviceNowGroup":"Star Reporting"},"hr":{"serviceNowGroup":"HR WorkDay"}}'
+              value: '{"coupa":{"serviceNowGroup":"Coupa AWS Middleware","githubRepo":"amitsharma55/knowledge-assistant"},"star":{"serviceNowGroup":"Star Reporting","githubRepo":"amitsharma55/knowledge-assistant"},"hr":{"serviceNowGroup":"HR WorkDay","githubRepo":"amitsharma55/knowledge-assistant"}}'
             - name: KA_OPENSEARCH_URL
               valueFrom: { configMapKeyRef: { name: ka-config, key: opensearch_url } }
             # Token metering, all from foundation tfvars via deploy.sh render.
