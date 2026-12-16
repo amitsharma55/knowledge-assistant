@@ -150,19 +150,21 @@ function PriceBasis({ prices = {}, asOf }) {
   );
 }
 
-// Section is one titled card of the Usage tab: a plain-language title, one
-// line saying what the numbers are, then the content. An optional note sits
-// at the bottom for caveats that should not compete with the title.
-function Section({ id, title, description, note, children }) {
+// Section is one titled, collapsible card of the Usage tab: a plain-language
+// title, one line saying what the numbers are, then the content. Native
+// <details> so the long tables can be folded away without scrolling past them.
+// An optional note sits at the bottom for caveats that should not compete
+// with the title.
+function Section({ id, title, description, note, defaultOpen = false, children }) {
   return (
-    <section aria-labelledby={id} className="rounded-xl border border-rule bg-surface shadow-sm px-4 py-3">
-      <header className="mb-3">
-        <h3 id={id} className="text-sm font-semibold text-ink">{title}</h3>
-        {description && <p className="text-xs text-ink-3 mt-0.5">{description}</p>}
-      </header>
-      {children}
+    <details open={defaultOpen} aria-labelledby={id} className="rounded-xl border border-rule bg-surface shadow-sm px-4 py-3">
+      <summary className="cursor-pointer">
+        <h3 id={id} className="inline text-sm font-semibold text-ink">{title}</h3>
+        {description && <span className="block text-xs text-ink-3 mt-0.5">{description}</span>}
+      </summary>
+      <div className="mt-3">{children}</div>
       {note && <p className="mt-3 pt-2 border-t border-rule text-xs text-ink-3">{note}</p>}
-    </section>
+    </details>
   );
 }
 
@@ -247,7 +249,7 @@ export default function UsagePanel({ team, teams: myTeams = [] }) {
       </div>
 
       {teams.length > 0 && (
-        <Section id="usage-limits" title="Team limits"
+        <Section id="usage-limits" title="Team limits" defaultOpen
           description="Tokens used today and cost so far this month, against each team's limit. Bars turn amber when close and red when over."
           note="Email alerts still use the limits set in Terraform; changes here update this view only.">
           <ul className="space-y-2">
