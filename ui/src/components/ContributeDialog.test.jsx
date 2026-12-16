@@ -16,12 +16,12 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 const open = (props = {}) =>
-  render(<ContributeDialog team="coupa" teamLabel="Coupa AWS Middleware" onClose={() => {}} {...props} />);
+  render(<ContributeDialog team="coupa" teamLabel="Coupa" onClose={() => {}} {...props} />);
 
 describe('ContributeDialog', () => {
   it('is a labelled modal dialog naming the team', () => {
     open();
-    expect(screen.getByRole('dialog', { name: /add to coupa aws middleware knowledge base/i })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: /add to coupa knowledge base/i })).toBeTruthy();
   });
 
   it('keeps Submit disabled until a file is chosen', () => {
