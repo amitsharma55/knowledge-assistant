@@ -73,9 +73,15 @@ export default function App() {
   useEffect(() => {
     if (streamingRef.current) return;
     if (!team || !currentChatId) { setMessages([]); return; }
+    // A team switch renders once with the new team but the old chat id (the
+    // team effect clears it a render later), so this fetch asks for a chat the
+    // new team does not own and fails. Dropping superseded results keeps that,
+    // and quick clicks between chats, from landing on screen.
+    let stale = false;
     getMessages(currentChatId, team)
-      .then(setMessages)
-      .catch(() => { setMessages([]); setError('Could not load that conversation.'); });
+      .then(m => { if (!stale) setMessages(m); })
+      .catch(() => { if (!stale) { setMessages([]); setError('Could not load that conversation.'); } });
+    return () => { stale = true; };
   }, [currentChatId, team]);
 
   async function refreshChats() {
