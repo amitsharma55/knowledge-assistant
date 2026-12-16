@@ -30,24 +30,30 @@ spec:
           image: ka/chat-api:placeholder  # overlay rewrites via images: transformer
           ports: [{ containerPort: 8080 }]
           env:
-            # Claude answers through Bedrock (the pod's IRSA role), so usage is
-            # metered and billed in the AWS account. Rollback: set this to
-            # anthropic; KA_ANTHROPIC_SECRET_ID below is kept for that.
-            - { name: KA_LLM_MODE, value: bedrock }
-            # The us. cross-region profile; foundation's
-            # chat_api_bedrock_inference_profile_ids must list the same id.
-            # Sonnet 4.6, not 5.5: Bedrock refuses Claude 5.x models for this
-            # account ("not available for this account", 2026-12-04).
+            # Claude answers through the Anthropic API (key from Secrets Manager,
+            # KA_ANTHROPIC_SECRET_ID below), the same path as local dev: Bedrock
+            # refuses Claude 5.x for this account ("not available for this
+            # account", 2026-12-04) and Sonnet 4.6 answered noticeably worse.
+            # Usage is still metered in-process, but billed by Anthropic, not AWS.
+            # Rollback: set this to bedrock; the Bedrock model, IAM and price
+            # entry below are kept for that.
+            - { name: KA_LLM_MODE, value: anthropic }
+            - { name: KA_ANTHROPIC_MODEL, value: claude-sonnet-5-5 }
+            # Only read when KA_LLM_MODE=bedrock. The us. cross-region profile;
+            # foundation's chat_api_bedrock_inference_profile_ids must list it.
             - { name: KA_BEDROCK_CLAUDE_MODEL, value: us.anthropic.claude-sonnet-4-6 }
             - { name: KA_CLAUDE_CONTEXT_LIMIT, value: "1000000" }
-            # USD per 1M tokens, keyed by the model ids above, from the AWS Price
-            # List API for us-east-1 on 2026-12-04. Sonnet 4.6 on a us. profile
-            # is $3.30/$16.50 (global. would be $3/$15). A model missing here
+            # USD per 1M tokens, keyed by the model ids above. Bedrock rates from
+            # the AWS Price List API for us-east-1 on 2026-12-04: Sonnet 4.6 on a
+            # us. profile is $3.30/$16.50 (global. would be $3/$15). Sonnet 5.5
+            # is answered by the Anthropic API but priced at its Bedrock us.
+            # profile rate, $2.20/$11 (Price List API, 2026-12-16), so the Usage
+            # tab shows what production on AWS would cost. A model missing here
             # records cost 0 with one WARN; re-check when a model changes.
             - name: KA_MODEL_PRICES_AS_OF
-              value: "2026-12-04" # update with KA_MODEL_PRICES; the Usage tab shows it
+              value: "2026-12-16" # update with KA_MODEL_PRICES; the Usage tab shows it
             - name: KA_MODEL_PRICES
-              value: '{"us.anthropic.claude-sonnet-4-6":{"in":3.3,"out":16.5},"openai.gpt-oss-20b-1:0":{"in":0.07,"out":0.3},"amazon.titan-embed-text-v2:0":{"in":0.02,"out":0}}'
+              value: '{"claude-sonnet-5-5":{"in":2.2,"out":11},"us.anthropic.claude-sonnet-4-6":{"in":3.3,"out":16.5},"openai.gpt-oss-20b-1:0":{"in":0.07,"out":0.3},"amazon.titan-embed-text-v2:0":{"in":0.02,"out":0}}'
             # Admin allowlist for the /v1/admin review queue (upload-review
             # gate). Matched against the caller's user id, which auth still
             # resolves from X-Dev-User in dev mode (main.go: Auth(true)); the
