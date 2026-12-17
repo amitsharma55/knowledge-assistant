@@ -1,5 +1,4 @@
 ---
-url: https://sf-demo.service-now.com/kb_view.do?sysparm_article=KB0020100
 updated: 2026-08-03
 ---
 # Alabama Data Call

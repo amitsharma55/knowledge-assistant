@@ -1,5 +1,4 @@
 ---
-url: https://sf-demo.service-now.com/kb_view.do?sysparm_article=KB0020000
 updated: 2026-10-29
 ---
 # Data Call Catalog

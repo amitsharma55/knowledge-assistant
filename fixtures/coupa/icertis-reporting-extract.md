@@ -1,5 +1,4 @@
 ---
-url: https://sf-demo.icertis.com/docs/contract-integration/reporting-extract
 updated: 2026-07-27
 ---
 # Icertis Reporting Extract

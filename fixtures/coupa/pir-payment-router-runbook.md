@@ -1,5 +1,4 @@
 ---
-url: https://sf-demo.coupahost.com/middleware/pir/runbook
 updated: 2026-08-19
 ---
 # PIR Payment Router Runbook

@@ -1,5 +1,4 @@
 ---
-url: https://sf-demo.icertis.com/docs/contract-integration/overview
 updated: 2026-07-30
 ---
 # Icertis Contract Integration

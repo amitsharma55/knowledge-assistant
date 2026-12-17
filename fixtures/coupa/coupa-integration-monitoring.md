@@ -1,5 +1,4 @@
 ---
-url: https://sf-demo.coupahost.com/middleware/integration-monitoring
 updated: 2026-08-06
 ---
 # Integration Monitoring

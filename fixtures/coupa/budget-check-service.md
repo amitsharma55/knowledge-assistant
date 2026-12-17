@@ -1,5 +1,4 @@
 ---
-url: https://sf-demo.coupahost.com/middleware/budget/check-service
 updated: 2026-08-23
 ---
 # Budget Check Service

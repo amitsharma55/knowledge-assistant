@@ -1,5 +1,4 @@
 ---
-url: https://sf-demo.coupahost.com/middleware/supplier/diversity
 updated: 2026-08-12
 ---
 # Coupa Supplier Diversity

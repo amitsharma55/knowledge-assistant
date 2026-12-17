@@ -1,5 +1,4 @@
 ---
-url: https://sf-demo.coupahost.com/middleware/catalog/content-moderation
 updated: 2026-07-22
 ---
 # Catalog Content Moderation

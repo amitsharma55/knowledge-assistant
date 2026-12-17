@@ -1,5 +1,4 @@
 ---
-url: https://sf-demo.coupahost.com/middleware/platform/audit-trail
 updated: 2026-08-16
 ---
 # Coupa Audit Trail

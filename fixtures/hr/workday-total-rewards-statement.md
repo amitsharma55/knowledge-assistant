@@ -1,5 +1,4 @@
 ---
-url: https://wd5-impl.workday.com/sf_demo/d/total-rewards
 updated: 2026-08-22
 ---
 # Total Rewards Statement

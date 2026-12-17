@@ -1,5 +1,4 @@
 ---
-url: https://sf-demo.icertis.com/docs/contract-integration/clause-library
 updated: 2026-07-23
 ---
 # Contract Clause Library

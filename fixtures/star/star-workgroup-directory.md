@@ -1,5 +1,4 @@
 ---
-url: https://sf-demo.service-now.com/kb_view.do?sysparm_article=KB0025101
 updated: 2026-10-04
 ---
 # Star Workgroup Directory

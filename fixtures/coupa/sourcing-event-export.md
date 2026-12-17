@@ -1,5 +1,4 @@
 ---
-url: https://sf-demo.coupahost.com/middleware/sourcing/event-export
 updated: 2026-07-12
 ---
 # Sourcing Event Export

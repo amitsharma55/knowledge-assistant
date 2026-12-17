@@ -1,5 +1,4 @@
 ---
-url: https://wd5-impl.workday.com/sf_demo/d/performance-rating-scale
 updated: 2026-08-19
 ---
 # Performance Rating Scale

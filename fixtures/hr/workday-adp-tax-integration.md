@@ -1,5 +1,4 @@
 ---
-url: https://wd5-impl.workday.com/sf_demo/d/adp-tax-integration
 updated: 2026-12-16
 ---
 # ADP Integration (Workday to ADP Employee Tax Feed)

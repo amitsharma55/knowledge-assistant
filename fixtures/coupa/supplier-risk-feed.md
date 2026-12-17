@@ -1,5 +1,4 @@
 ---
-url: https://sf-demo.coupahost.com/middleware/supplier/risk-feed
 updated: 2026-08-15
 ---
 # Supplier Risk Feed

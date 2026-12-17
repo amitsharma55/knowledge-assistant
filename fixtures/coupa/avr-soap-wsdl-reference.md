@@ -1,5 +1,4 @@
 ---
-url: https://sf-demo.coupahost.com/middleware/avr/wsdl-reference
 updated: 2026-07-19
 ---
 # AVR SOAP WSDL Reference

@@ -1,5 +1,4 @@
 ---
-url: https://sf-demo.coupahost.com/middleware/platform/api-rate-limits
 updated: 2026-08-28
 ---
 # Coupa API Rate Limits

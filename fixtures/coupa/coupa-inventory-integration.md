@@ -1,5 +1,4 @@
 ---
-url: https://sf-demo.coupahost.com/middleware/inventory/integration
 updated: 2026-07-24
 ---
 # Coupa Inventory Integration

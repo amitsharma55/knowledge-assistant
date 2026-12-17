@@ -77,6 +77,14 @@ export async function getPendingOriginal(id, team) {
   return res.blob();
 }
 
+// The document a citation came from. A blob, like getPendingOriginal, because
+// the request needs the team header, which a plain link cannot send.
+export async function getSource(url, team) {
+  const res = await fetch(`/v1/source?url=${encodeURIComponent(url)}`, { headers: headers(team) });
+  if (!res.ok) throw new Error(res.status === 404 ? 'This document is no longer available.' : 'Could not open the document.');
+  return res.blob();
+}
+
 // Token usage for the Admin Usage tab. params: { from, to, groupBy, team } --
 // unset ones are left to the server's defaults (month to date, by day, the
 // selected team). { enabled: false } means metering is off (local dev).

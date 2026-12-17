@@ -1,5 +1,4 @@
 ---
-url: https://sf-demo.coupahost.com/middleware/webhook-subscriptions
 updated: 2026-08-01
 ---
 # Webhook Subscriptions

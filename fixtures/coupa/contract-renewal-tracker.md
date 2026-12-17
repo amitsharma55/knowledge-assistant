@@ -1,5 +1,4 @@
 ---
-url: https://sf-demo.icertis.com/docs/contract-integration/renewal-tracker
 updated: 2026-08-18
 ---
 # Contract Renewal Tracker

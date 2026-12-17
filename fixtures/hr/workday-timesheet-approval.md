@@ -1,5 +1,4 @@
 ---
-url: https://wd5-impl.workday.com/sf_demo/d/timesheet-approval
 updated: 2026-07-13
 ---
 # Timesheet Approval

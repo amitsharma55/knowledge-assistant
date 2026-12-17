@@ -1,5 +1,4 @@
 ---
-url: https://sf-demo.service-now.com/kb_view.do?sysparm_article=KB0020061
 updated: 2026-07-31
 ---
 # Data Call Data Dictionary

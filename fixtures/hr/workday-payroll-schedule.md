@@ -1,5 +1,4 @@
 ---
-url: https://wd5-impl.workday.com/sf_demo/d/payroll-schedule
 updated: 2026-08-10
 ---
 # Payroll Schedule

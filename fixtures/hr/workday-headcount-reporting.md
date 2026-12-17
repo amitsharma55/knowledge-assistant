@@ -1,5 +1,4 @@
 ---
-url: https://wd5-impl.workday.com/sf_demo/d/headcount-reporting
 updated: 2026-07-31
 ---
 # Headcount Reporting

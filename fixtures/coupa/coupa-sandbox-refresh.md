@@ -1,5 +1,4 @@
 ---
-url: https://sf-demo.coupahost.com/middleware/sandbox-refresh
 updated: 2026-08-08
 ---
 # Sandbox Refresh

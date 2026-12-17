@@ -1,5 +1,4 @@
 ---
-url: https://sf-demo.coupahost.com/middleware/ocr/invoice-intake
 updated: 2026-07-28
 ---
 # Invoice OCR Intake

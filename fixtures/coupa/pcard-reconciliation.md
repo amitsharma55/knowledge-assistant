@@ -1,5 +1,4 @@
 ---
-url: https://sf-demo.coupahost.com/middleware/pcard/reconciliation
 updated: 2026-07-25
 ---
 # P-Card Reconciliation

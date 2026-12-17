@@ -1,5 +1,4 @@
 ---
-url: https://sf-demo.coupahost.com/middleware/release-schedule
 updated: 2026-08-02
 ---
 # Release Schedule

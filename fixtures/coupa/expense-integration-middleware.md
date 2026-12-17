@@ -1,5 +1,4 @@
 ---
-url: https://sf-demo.coupahost.com/middleware/tem/overview
 updated: 2026-08-04
 ---
 # Expense Integration Middleware

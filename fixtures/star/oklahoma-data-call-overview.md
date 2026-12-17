@@ -1,5 +1,4 @@
 ---
-url: https://sf-demo.service-now.com/kb_view.do?sysparm_article=KB0020090
 updated: 2026-07-14
 ---
 # Oklahoma Data Call

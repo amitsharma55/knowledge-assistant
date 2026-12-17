@@ -1,5 +1,4 @@
 ---
-url: https://wd5-impl.workday.com/sf_demo/d/security-roles
 updated: 2026-07-26
 ---
 # Security Roles

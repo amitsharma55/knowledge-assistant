@@ -1,5 +1,4 @@
 ---
-url: https://sf-demo.coupahost.com/middleware/saml-sso
 updated: 2026-08-03
 ---
 # SAML SSO

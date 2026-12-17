@@ -1,5 +1,4 @@
 ---
-url: https://sf-demo.coupahost.com/middleware/contract/compliance
 updated: 2026-08-17
 ---
 # Coupa Contract Compliance
