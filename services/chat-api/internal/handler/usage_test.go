@@ -88,9 +88,9 @@ type usageResp struct {
 		OutputTokens int     `json:"outputTokens"`
 		CostUSD      float64 `json:"costUSD"`
 	} `json:"totals"`
-	Prices     usage.Prices       `json:"prices"`
-	PricesAsOf string             `json:"pricesAsOf"`
-	Rates      map[string]float64 `json:"rates"`
+	Prices     usage.Prices `json:"prices"`
+	PricesAsOf string       `json:"pricesAsOf"`
+	Rate       float64      `json:"rate"`
 	Limits     map[string]struct {
 		DailyTokens    int     `json:"dailyTokens"`
 		TodayTokens    int     `json:"todayTokens"`
@@ -371,17 +371,22 @@ func TestUsageReturnsThePriceBasis(t *testing.T) {
 	}
 }
 
-func TestUsageRateIsCostPerMillionTokensOverThirtyDays(t *testing.T) {
-	q := &stubQuerier{items: map[string][]usagestore.Item{"star": {
-		item("star", "a", now.Add(-time.Hour), claude(900_000, 100_000, 4)),     // 1M tokens, $4
-		item("star", "b", now.AddDate(0, 0, -20), claude(500_000, 500_000, 6)),  // last month, in window
-		item("star", "old", now.AddDate(0, 0, -45), claude(1_000_000, 0, 1000)), // outside 30 days
-	}}}
-	_, body, _ := getUsage(t, newUsageHandler(q, nil), "team=all")
-	if got := body.Rates["star"]; got != 5 {
-		t.Fatalf("star rate = %v, want 5 ($10 over 2M tokens)", got)
+func TestUsageRateIsOneCostPerMillionTokensPooledOverTeams(t *testing.T) {
+	q := &stubQuerier{items: map[string][]usagestore.Item{
+		"star": {
+			item("star", "a", now.Add(-time.Hour), claude(900_000, 100_000, 4)),     // 1M tokens, $4
+			item("star", "old", now.AddDate(0, 0, -45), claude(1_000_000, 0, 1000)), // outside 30 days
+		},
+		"coupa": {item("coupa", "b", now.AddDate(0, 0, -20), claude(500_000, 500_000, 6))}, // last month, in window
+	}}
+	// Scoped to star alone, the rate still pools coupa's usage: the same
+	// dollar limit must mean the same tokens for every team.
+	_, body, _ := getUsage(t, newUsageHandler(q, nil), "team=star")
+	if body.Rate != 5 {
+		t.Fatalf("rate = %v, want 5 ($10 over 2M tokens across teams)", body.Rate)
 	}
-	if _, ok := body.Rates["coupa"]; ok {
-		t.Fatalf("rates = %+v, want none for coupa: no usage, so no rate to link limits by", body.Rates)
+	_, body, _ = getUsage(t, newUsageHandler(&stubQuerier{}, nil), "team=all")
+	if body.Rate != 0 {
+		t.Fatalf("rate = %v, want 0: no usage, so no rate to link limits by", body.Rate)
 	}
 }

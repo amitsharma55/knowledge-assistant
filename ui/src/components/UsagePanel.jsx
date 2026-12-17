@@ -47,8 +47,9 @@ function LimitBar({ testId, label, used, limit, fraction, fmt }) {
 }
 
 // linkedCost and linkedTokens keep a limit's two halves consistent: monthly
-// cost is the daily token limit used every day of the month at the team's
-// actual rate (USD per 1M tokens). Admins set one; the other follows.
+// cost is the daily token limit used every day of the month at the actual
+// rate (USD per 1M tokens), one rate for every team. Admins set one; the
+// other follows.
 export function linkedCost(dailyTokens, days, rate) {
   return Math.max(0.01, Math.round(dailyTokens * days * rate / 1e6 * 100) / 100);
 }
@@ -106,7 +107,7 @@ function LimitForm({ t, limit, rate, onSave, onCancel }) {
       </div>
       <p data-testid={`limit-${t}-basis`} className="col-span-3 text-xs text-ink-3">
         {rate
-          ? `Linked: daily tokens × ${days} days × $${rate.toFixed(2)} per 1M tokens (this team's actual rate, last 30 days). Change either one.`
+          ? `Linked: daily tokens × ${days} days × $${rate.toFixed(2)} per 1M tokens (actual rate across all teams, last 30 days). Change either one.`
           : 'No priced usage in the last 30 days, so there is no rate to link them: set both.'}
       </p>
       {err && <p role="alert" className="col-span-3 text-xs text-danger">{err}</p>}
@@ -260,7 +261,7 @@ export default function UsagePanel({ team, teams: myTeams = [] }) {
                 <li key={t} data-testid={`limit-${t}`} className="grid grid-cols-[5rem_1fr_1fr_auto] gap-3 items-center">
                   <span className="text-sm text-ink">{t}</span>
                   {editing === t ? (
-                    <LimitForm t={t} limit={l} rate={data.rates?.[t]} onCancel={() => setEditing(null)}
+                    <LimitForm t={t} limit={l} rate={data.rate} onCancel={() => setEditing(null)}
                       onSave={async (v) => { await setUsageLimit(team, t, v); setEditing(null); setReload((n) => n + 1); }} />
                   ) : l ? (
                     <>

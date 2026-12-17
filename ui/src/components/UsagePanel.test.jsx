@@ -15,7 +15,7 @@ const usage = {
   },
   prices: { 'us.anthropic.claude-sonnet-4-6': { in: 3.3, out: 16.5 } },
   pricesAsOf: '2026-12-04',
-  rates: { star: 5 },
+  rate: 5,
   series: [
     { period: '2026-12-04', team: 'star', model: 'claude', inputTokens: 4000, outputTokens: 400, costUSD: 0.04 },
     { period: '2026-12-04', team: 'coupa', model: 'gpt', inputTokens: 300, outputTokens: 50, costUSD: 0.0012 },
@@ -100,14 +100,14 @@ describe('UsagePanel', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Edit star limit' }));
     expect(screen.getByLabelText('star daily tokens').value).toBe('1000');
     fireEvent.change(screen.getByLabelText('star daily tokens'), { target: { value: '5000' } });
-    const monthly = Number(screen.getByLabelText('star monthly cost').value); // linked at the star rate
+    const monthly = Number(screen.getByLabelText('star monthly cost').value); // linked at the shared rate
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(api.setUsageLimit).toHaveBeenCalledWith('star', 'star', { dailyTokens: 5000, monthlyCostUSD: monthly }));
     await waitFor(() => expect(api.getUsage).toHaveBeenCalledTimes(2));
     expect(screen.queryByLabelText('star daily tokens')).toBeNull();
   });
 
-  it('recalculates monthly cost from daily tokens and back at the team rate', async () => {
+  it('recalculates monthly cost from daily tokens and back at the shared rate', async () => {
     render(<UsagePanel team="star" />);
     fireEvent.click(await screen.findByRole('button', { name: 'Edit star limit' }));
     const days = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() + 1, 0)).getUTCDate();
@@ -118,7 +118,19 @@ describe('UsagePanel', () => {
     expect(screen.getByTestId('limit-star-basis').textContent).toMatch(/\$5\.00 per 1M/);
   });
 
-  it('leaves both fields manual when the team has no rate', async () => {
+  it('links every team at the one shared rate', async () => {
+    render(<UsagePanel team="star" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Set coupa limit' }));
+    fireEvent.change(screen.getByLabelText('coupa monthly cost'), { target: { value: '5' } });
+    const coupa = screen.getByLabelText('coupa daily tokens').value;
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit star limit' }));
+    fireEvent.change(screen.getByLabelText('star monthly cost'), { target: { value: '5' } });
+    expect(screen.getByLabelText('star daily tokens').value).toBe(coupa);
+  });
+
+  it('leaves both fields manual when there is no rate', async () => {
+    api.getUsage.mockResolvedValue({ ...usage, rate: 0 });
     render(<UsagePanel team="star" />);
     fireEvent.click(await screen.findByRole('button', { name: 'Set coupa limit' }));
     fireEvent.change(screen.getByLabelText('coupa daily tokens'), { target: { value: '100' } });
