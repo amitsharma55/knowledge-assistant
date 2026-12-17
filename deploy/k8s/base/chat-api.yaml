@@ -85,6 +85,13 @@ spec:
             # near-twins); ~0.78 separates more cleanly. Titan-v2 value is
             # still the live-stack recalibration below.
             - { name: KA_RELEVANCE_FLOOR, value: "0.81" }
+            # Mirrors .env. The code default KA_TOP_K=8 is too narrow on
+            # Titan-v2: for "integrations that use first and last name" the
+            # ADP "Fields sent" section ranked below 8th, so the answer said
+            # ADP's fields were unknown while local (20) answered it.
+            - { name: KA_TOP_K, value: "20" }
+            - { name: KA_RERANK_TOP_N, value: "6" }
+            - { name: KA_MAX_CONTEXT, value: "10" }
             # Live ServiceNow ticket feature (read/count/create). The password
             # comes from Secrets Manager (KA_SERVICENOW_SECRET_ID); URL, user,
             # and the per-team workgroup map are non-secret config. The pod role
