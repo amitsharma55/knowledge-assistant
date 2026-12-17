@@ -205,6 +205,7 @@ describe('AdminPanel usage tab', () => {
     const sel = screen.getByLabelText('Teams');
     expect(sel.value).toBe('star');
     expect([...sel.options].map((o) => o.text)).toEqual(['STAR', 'Coupa', 'All teams']);
+    expect(screen.getByTestId('limit-star').textContent).toMatch(/^STAR/);
     fireEvent.change(sel, { target: { value: 'coupa' } });
     await waitFor(() => expect(api.getUsage).toHaveBeenLastCalledWith('star', expect.objectContaining({ team: 'coupa' })));
   });

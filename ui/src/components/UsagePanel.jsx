@@ -209,6 +209,8 @@ export default function UsagePanel({ team, teams: myTeams = [] }) {
   // Teams in scope are listed even with no usage yet, so a limit can be set first.
   const inScope = scope === 'all' ? (myTeams.length ? myTeams.map((t) => t.slug) : [team]) : [scope];
   const teams = [...new Set([...inScope, ...Object.keys(limits), ...series.map((s) => s.team)])].sort();
+  // Teams are stored by slug (hr) but the top bar names them (Workday): show the name.
+  const name = (slug) => myTeams.find((t) => t.slug === slug)?.displayName ?? slug;
   const maxTokens = Math.max(1, ...series.map((s) => s.inputTokens + s.outputTokens));
   // One fixed height: a native <select> is taller than a date input, which is
   // what pushed Teams out of line with From/To and Day/Month.
@@ -259,7 +261,7 @@ export default function UsagePanel({ team, teams: myTeams = [] }) {
               const l = limits[t];
               return (
                 <li key={t} data-testid={`limit-${t}`} className="grid grid-cols-[5rem_1fr_1fr_auto] gap-3 items-center">
-                  <span className="text-sm text-ink">{t}</span>
+                  <span className="text-sm text-ink">{name(t)}</span>
                   {editing === t ? (
                     <LimitForm t={t} limit={l} rate={data.rate} onCancel={() => setEditing(null)}
                       onSave={async (v) => { await setUsageLimit(team, t, v); setEditing(null); setReload((n) => n + 1); }} />
@@ -302,7 +304,7 @@ export default function UsagePanel({ team, teams: myTeams = [] }) {
                 return (
                   <tr key={`${s.period}|${s.team}|${s.model}`} className="text-ink">
                     <td className="py-1 pr-2">{s.period}</td>
-                    <td className="pr-2">{s.team}</td>
+                    <td className="pr-2">{name(s.team)}</td>
                     <td className="pr-2 truncate max-w-[12rem]">{s.model}</td>
                     <td className="pr-2 w-1/3">
                       <div className="flex items-center gap-2">
@@ -336,7 +338,7 @@ export default function UsagePanel({ team, teams: myTeams = [] }) {
                   <span className="min-w-0 flex-1 truncate text-ink">{q.question}</span>
                   {q.nearLimit && <span className="shrink-0 text-xs text-accent">near limit</span>}
                   <span className="shrink-0 text-xs text-ink-3 tabular-nums">
-                    {q.team} · {fmtNum(q.inputTokens + q.outputTokens)} tok · {fmtMs(q.durationMs)} · {fmtUSD(q.costUSD)}
+                    {name(q.team)} · {fmtNum(q.inputTokens + q.outputTokens)} tok · {fmtMs(q.durationMs)} · {fmtUSD(q.costUSD)}
                   </span>
                 </button>
                 {open === q.queryId && (
