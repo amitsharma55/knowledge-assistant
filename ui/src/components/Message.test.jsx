@@ -52,6 +52,20 @@ describe('Message', () => {
     vi.restoreAllMocks();
   });
 
+  it('downloads an approved upload under its filename', async () => {
+    URL.createObjectURL = vi.fn(() => 'blob:docx');
+    URL.revokeObjectURL = vi.fn();
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('PK'));
+    render(<Message role="assistant" content="See [1]." team="hr" onSelectChunk={vi.fn()}
+      citations={[{ id: 'c', pageId: 'p', pageTitle: 'Policy', url: 'upload://abc/Policy 2027.docx' }]} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Policy' }));
+    await waitFor(() => expect(click).toHaveBeenCalled());
+    expect(fetchMock.mock.calls[0][0]).toBe('/v1/source?url=' + encodeURIComponent('upload://abc/Policy 2027.docx'));
+    expect(click.mock.contexts[0].download).toBe('Policy 2027.docx');
+    vi.restoreAllMocks();
+  });
+
   it('does not link a source it cannot open', () => {
     render(<Message role="assistant" content="See [1]." onSelectChunk={vi.fn()}
       citations={[{ id: 'c', pageId: 'p', pageTitle: 'AVR', url: 'file:///x/avr.md' }]} />);

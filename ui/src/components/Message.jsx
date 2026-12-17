@@ -82,15 +82,26 @@ function CopyButton({ text }) {
 }
 
 // SourceLink opens the document a citation came from. s3:// sources are the
-// indexed file itself, fetched through chat-api (it needs the team header);
+// indexed file itself and upload:// an approved upload's original, both
+// fetched through chat-api (it needs the team header);
 // http(s) is a system of record opened directly; anything else (file:// from
 // the in-memory fixtures mode) is not openable, so it is a title, not a dead link.
 function SourceLink({ url, team, className, children }) {
   if (/^https?:\/\//.test(url || '')) {
     return <a href={url} target="_blank" rel="noreferrer" className={className}>{children}</a>;
   }
-  if (!url?.startsWith('s3://')) return <span className={className}>{children}</span>;
+  if (!/^(s3|upload):\/\//.test(url || '')) return <span className={className}>{children}</span>;
   async function open() {
+    // A browser cannot show .docx, and a blob URL in a new tab downloads it
+    // under a random name with no extension; save it under its own name.
+    if (/\.docx$/i.test(url)) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(await getSource(url, team));
+      a.download = url.split('/').pop();
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+      return;
+    }
     // Opened before the fetch: a window opened after an await is a popup the
     // browser blocks.
     const win = window.open('', '_blank');

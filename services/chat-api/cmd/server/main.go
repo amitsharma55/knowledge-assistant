@@ -340,7 +340,7 @@ func main() {
 		reviewStore, publish, unpublish = s3Store, s3Store.Publish, s3Store.Unpublish
 		// The review bucket is the docs bucket the reseed indexes, so it holds
 		// every document a citation can point at.
-		sourceH = &handler.SourceHandler{S3: s3c, Bucket: cfg.ReviewBucket, Log: log}
+		sourceH = &handler.SourceHandler{S3: s3c, Bucket: cfg.ReviewBucket, Review: s3Store, Log: log}
 		log.Info("review queue: s3", "bucket", cfg.ReviewBucket)
 	} else {
 		reviewStore = review.NewMemoryStore()
