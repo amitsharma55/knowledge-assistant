@@ -1,5 +1,4 @@
 ---
-url: https://sf-demo.coupahost.com/middleware/punchout/catalog-gateway
 updated: 2026-07-21
 ---
 # Punchout Catalog Gateway

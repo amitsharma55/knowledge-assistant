@@ -1,5 +1,4 @@
 ---
-url: https://sf-demo.service-now.com/kb_view.do?sysparm_article=KB0023011
 updated: 2026-07-27
 ---
 # Data Call Source Systems

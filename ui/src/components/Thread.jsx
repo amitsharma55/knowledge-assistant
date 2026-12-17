@@ -62,6 +62,7 @@ export default function Thread({ messages, streaming, retrieving, team, onSugges
               role={m.role}
               content={m.content}
               citations={m.citations}
+              team={team}
               streaming={streaming && isLast && m.role === 'assistant'}
               retrieving={retrieving && isLast && m.role === 'assistant'}
               activeChunkId={activeChunkId}

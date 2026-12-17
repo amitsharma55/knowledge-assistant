@@ -1,5 +1,4 @@
 ---
-url: https://sf-demo.service-now.com/kb_view.do?sysparm_article=KB0031077
 updated: 2026-10-04
 ---
 # HR Workgroup Directory

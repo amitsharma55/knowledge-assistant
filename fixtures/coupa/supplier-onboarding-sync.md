@@ -1,5 +1,4 @@
 ---
-url: https://sf-demo.coupahost.com/middleware/supplier/onboarding-sync
 updated: 2026-08-05
 ---
 # Supplier Onboarding Sync

@@ -1,5 +1,4 @@
 ---
-url: https://wd5-impl.workday.com/sf_demo/d/time-tracking
 updated: 2026-07-20
 ---
 # Time Tracking

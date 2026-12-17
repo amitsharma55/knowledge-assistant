@@ -1,5 +1,4 @@
 ---
-url: https://wd5-impl.workday.com/sf_demo/d/org-chart-viewer
 updated: 2026-07-18
 ---
 # Org Chart Viewer

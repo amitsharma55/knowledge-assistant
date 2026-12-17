@@ -1,5 +1,4 @@
 ---
-url: https://sf-demo.coupahost.com/middleware/freight/audit
 updated: 2026-08-07
 ---
 # Freight Audit Integration

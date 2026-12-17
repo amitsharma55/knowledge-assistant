@@ -329,6 +329,7 @@ func main() {
 	detector := pii.NewRegexDetector()
 	var reviewStore review.Store
 	var publish, unpublish func(context.Context, review.Item) error
+	var sourceH *handler.SourceHandler
 	if cfg.ReviewBucket != "" {
 		s3c, err := awsx.S3(context.Background())
 		if err != nil {
@@ -337,6 +338,9 @@ func main() {
 		}
 		s3Store := review.NewS3Store(s3c, cfg.ReviewBucket)
 		reviewStore, publish, unpublish = s3Store, s3Store.Publish, s3Store.Unpublish
+		// The review bucket is the docs bucket the reseed indexes, so it holds
+		// every document a citation can point at.
+		sourceH = &handler.SourceHandler{S3: s3c, Bucket: cfg.ReviewBucket, Log: log}
 		log.Info("review queue: s3", "bucket", cfg.ReviewBucket)
 	} else {
 		reviewStore = review.NewMemoryStore()
@@ -389,6 +393,9 @@ func main() {
 	}
 	authed.Method(http.MethodPost, "/v1/uploads", uploadH)
 	authed.Get("/v1/uploads/mine", uploadH.Mine)
+	if sourceH != nil {
+		authed.Method(http.MethodGet, "/v1/source", sourceH)
+	}
 
 	// Admin review queue: uploads land here (not the index) and only an admin's
 	// approval promotes them. Gated by the KA_ADMIN_USERS allowlist.

@@ -1,5 +1,4 @@
 ---
-url: https://wd5-impl.workday.com/sf_demo/d/delegated-tasks
 updated: 2026-07-14
 ---
 # Delegated Tasks

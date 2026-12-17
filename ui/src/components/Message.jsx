@@ -4,6 +4,7 @@ import remarkGfm from 'remark-gfm';
 import { groupCitations, citationTargets } from '../citations';
 import { rehypeCitations } from '../markdown.jsx';
 import { parseTicket } from '../ticket.js';
+import { getSource } from '../api';
 import { TicketIcon, CheckCircleIcon, CopyIcon, CheckIcon } from '../icons.jsx';
 
 // TicketCard renders the create flow's deterministic messages (a draft to
@@ -80,7 +81,31 @@ function CopyButton({ text }) {
   );
 }
 
-export default function Message({ role, content, citations, streaming, retrieving, activeChunkId, onSelectChunk }) {
+// SourceLink opens the document a citation came from. s3:// sources are the
+// indexed file itself, fetched through chat-api (it needs the team header);
+// http(s) is a system of record opened directly; anything else (file:// from
+// the in-memory fixtures mode) is not openable, so it is a title, not a dead link.
+function SourceLink({ url, team, className, children }) {
+  if (/^https?:\/\//.test(url || '')) {
+    return <a href={url} target="_blank" rel="noreferrer" className={className}>{children}</a>;
+  }
+  if (!url?.startsWith('s3://')) return <span className={className}>{children}</span>;
+  async function open() {
+    // Opened before the fetch: a window opened after an await is a popup the
+    // browser blocks.
+    const win = window.open('', '_blank');
+    try {
+      const blob = URL.createObjectURL(await getSource(url, team));
+      if (win) win.location.href = blob;
+      setTimeout(() => URL.revokeObjectURL(blob), 60_000);
+    } catch (e) {
+      if (win) win.document.body.textContent = e.message;
+    }
+  }
+  return <button type="button" onClick={open} className={'text-left ' + className}>{children}</button>;
+}
+
+export default function Message({ role, content, citations, team, streaming, retrieving, activeChunkId, onSelectChunk }) {
   if (role === 'user') {
     return (
       <div className="px-4 sm:px-10 pt-8">
@@ -163,10 +188,10 @@ export default function Message({ role, content, citations, streaming, retrievin
                                hover:border-ink-3 hover:shadow-float">
                   {/* The whole card is the click target; the link stays the
                       title alone so its accessible name is the document. */}
-                  <a href={doc.url} target="_blank" rel="noreferrer"
+                  <SourceLink url={doc.url} team={team}
                      className="text-[13px] font-medium text-ink leading-snug after:absolute after:inset-0 after:rounded-[10px]">
                     {doc.title}
-                  </a>
+                  </SourceLink>
                   <span className="text-xs text-ink-3">
                     {doc.sections.map((s, j) => (
                       <span key={j}>

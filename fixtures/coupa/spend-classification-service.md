@@ -1,5 +1,4 @@
 ---
-url: https://sf-demo.coupahost.com/middleware/spend/classification
 updated: 2026-07-19
 ---
 # Spend Classification Service

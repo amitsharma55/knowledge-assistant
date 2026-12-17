@@ -1,5 +1,4 @@
 ---
-url: https://wd5-impl.workday.com/sf_demo/d/workday-coupa-integration
 updated: 2026-12-16
 ---
 # Workday to Coupa Integration (Employee Feed)

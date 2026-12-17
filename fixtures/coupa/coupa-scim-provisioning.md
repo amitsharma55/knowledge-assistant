@@ -1,5 +1,4 @@
 ---
-url: https://sf-demo.coupahost.com/middleware/identity/scim-provisioning
 updated: 2026-09-01
 ---
 # SCIM User Provisioning

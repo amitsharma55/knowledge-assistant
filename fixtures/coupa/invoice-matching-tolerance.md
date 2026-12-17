@@ -1,5 +1,4 @@
 ---
-url: https://sf-demo.coupahost.com/middleware/invoice/matching-tolerance
 updated: 2026-07-27
 ---
 # Invoice Matching Tolerance

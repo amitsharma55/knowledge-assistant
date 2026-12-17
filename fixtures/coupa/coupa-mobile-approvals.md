@@ -1,5 +1,4 @@
 ---
-url: https://sf-demo.coupahost.com/coupa/mobile-approvals
 updated: 2026-07-30
 ---
 # Coupa Mobile Approvals

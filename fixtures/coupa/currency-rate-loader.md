@@ -1,5 +1,4 @@
 ---
-url: https://sf-demo.coupahost.com/middleware/fx/rate-loader
 updated: 2026-08-31
 ---
 # Currency Rate Loader

@@ -1,5 +1,4 @@
 ---
-url: https://sf-demo.coupahost.com/middleware/cost-allocation
 updated: 2026-07-24
 ---
 # Coupa Cost Allocation Rules

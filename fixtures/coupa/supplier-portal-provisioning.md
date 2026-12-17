@@ -1,5 +1,4 @@
 ---
-url: https://sf-demo.coupahost.com/middleware/supplier/portal-provisioning
 updated: 2026-08-21
 ---
 # Supplier Portal Provisioning

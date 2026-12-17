@@ -1,5 +1,4 @@
 ---
-url: https://sf-demo.coupahost.com/middleware/po/flip-service
 updated: 2026-07-30
 ---
 # PO Flip Service

@@ -1,5 +1,4 @@
 ---
-url: https://sf-demo.coupahost.com/middleware/avr/soap-service
 updated: 2026-07-22
 ---
 # AVR SOAP Service

@@ -1,5 +1,4 @@
 ---
-url: https://sf-demo.coupahost.com/middleware/requisition/approval-matrix
 updated: 2026-07-15
 ---
 # Requisition Approval Matrix

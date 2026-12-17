@@ -1,5 +1,4 @@
 ---
-url: https://sf-demo.service-now.com/kb_view.do?sysparm_article=KB0021201
 updated: 2026-08-22
 ---
 # Data Call Error Codes

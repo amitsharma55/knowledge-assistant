@@ -1,5 +1,4 @@
 ---
-url: https://sf-demo.coupahost.com/middleware/workgroup-directory
 updated: 2026-10-04
 ---
 # Coupa Middleware Workgroup Directory

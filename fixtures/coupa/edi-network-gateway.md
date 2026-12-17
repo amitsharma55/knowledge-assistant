@@ -1,5 +1,4 @@
 ---
-url: https://sf-demo.coupahost.com/middleware/edi/network-gateway
 updated: 2026-08-02
 ---
 # EDI Network Gateway

@@ -51,11 +51,21 @@ reset-index:
 # the compiled-in KA_OLLAMA_URL default (localhost:11434) and embeds against
 # whatever answers there -- a native Ollama.app, if one is running, which
 # 404s on nomic-embed-text.
-seed: embed-pull reset-index
+#
+# Indexes through LocalStack S3, as the AWS reseed indexes the docs bucket, so
+# citations carry s3:// URLs that chat-api's /v1/source can open (run chat-api
+# with KA_REVIEW_BUCKET=ka-docs-local). The LocalStack S3 env goes after .env
+# so it wins over any real-AWS settings there.
+LOCALSTACK_S3 = AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test AWS_REGION=us-east-1 \
+	AWS_ENDPOINT_URL_S3=http://s3.localhost.localstack.cloud:4566
+seed: embed-pull reset-index review-bucket-local
+	@for t in coupa star hr; do \
+		$(LOCALSTACK_AWS) s3 cp fixtures/$$t "s3://ka-docs-local/$$t/" --recursive --exclude "*" --include "*.md" --quiet || exit 1; \
+	done
 	@set -a; [ -f .env ] && . ./.env; set +a; \
-	go run ./services/ingestion/cmd/indexer -source fixtures -fixtures fixtures/coupa -team coupa && \
-	go run ./services/ingestion/cmd/indexer -source fixtures -fixtures fixtures/star  -team star && \
-	go run ./services/ingestion/cmd/indexer -source fixtures -fixtures fixtures/hr    -team hr
+	for t in coupa star hr; do \
+		$(LOCALSTACK_S3) go run ./services/ingestion/cmd/indexer -source s3 -bucket ka-docs-local -team $$t || exit 1; \
+	done
 	@# Newly indexed docs are not searchable until OpenSearch refreshes
 	@# (1s by default). Without this, a query issued immediately after
 	@# seeding sees an empty index and looks like a retrieval failure.

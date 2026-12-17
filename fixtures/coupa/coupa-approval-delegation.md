@@ -1,5 +1,4 @@
 ---
-url: https://sf-demo.coupahost.com/middleware/approval-delegation
 updated: 2026-08-04
 ---
 # Approval Delegation

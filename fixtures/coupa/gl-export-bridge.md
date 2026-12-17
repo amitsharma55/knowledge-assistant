@@ -1,5 +1,4 @@
 ---
-url: https://sf-demo.coupahost.com/middleware/gl/export-bridge
 updated: 2026-09-02
 ---
 # GL Export Bridge

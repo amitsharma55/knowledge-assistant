@@ -127,8 +127,17 @@ resource "aws_iam_role_policy" "chat_api" {
         Resource = "${module.docs_bucket.arn}/review/*"
       },
       {
+        # Citations open the document they came from (GET /v1/source). The
+        # bucket-wide grant is narrowed per team in chat-api, which serves a
+        # key only under the caller's team prefix.
+        Sid      = "ReadCorpus"
+        Effect   = "Allow"
+        Action   = "s3:GetObject"
+        Resource = "${module.docs_bucket.arn}/*"
+      },
+      {
         # Approved uploads go under the team prefix so the reseed indexes them.
-        # Put only: chat-api never reads or deletes the rest of the corpus.
+        # Put only: chat-api never overwrites or deletes the rest of the corpus.
         Sid      = "PublishUploads"
         Effect   = "Allow"
         Action   = "s3:PutObject"

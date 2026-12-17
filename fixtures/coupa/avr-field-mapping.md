@@ -1,5 +1,4 @@
 ---
-url: https://sf-demo.coupahost.com/middleware/avr/field-mapping
 updated: 2026-07-14
 ---
 # AVR Field Mapping

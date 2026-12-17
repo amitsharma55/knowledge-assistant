@@ -1,5 +1,4 @@
 ---
-url: https://sf-demo.coupahost.com/middleware/avr/capacity-planning
 updated: 2026-08-24
 ---
 # AVR Capacity Planning

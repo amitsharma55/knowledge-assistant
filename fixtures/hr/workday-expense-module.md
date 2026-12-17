@@ -1,5 +1,4 @@
 ---
-url: https://wd5-impl.workday.com/sf_demo/d/expenses
 updated: 2026-08-30
 ---
 # Expenses

@@ -286,8 +286,8 @@ run "chat_api_invokes_only_configured_models_and_reads_its_secret" {
 }
 
 # chat-api keeps the KB review queue under review/ and publishes approved
-# uploads under <team>/uploads/; it must not read, overwrite or delete the
-# rest of the corpus.
+# uploads under <team>/uploads/; it reads the corpus to open citations but must
+# not overwrite or delete it.
 run "chat_api_s3_limited_to_review_and_uploads" {
   command = plan
 
@@ -301,6 +301,18 @@ run "chat_api_s3_limited_to_review_and_uploads" {
       Resource = "${module.docs_bucket.arn}/review/*"
     }
     error_message = "chat-api may only get and put objects under review/."
+  }
+
+  assert {
+    condition = one([
+      for st in jsondecode(aws_iam_role_policy.chat_api.policy).Statement : st if st.Sid == "ReadCorpus"
+      ]) == {
+      Sid      = "ReadCorpus"
+      Effect   = "Allow"
+      Action   = "s3:GetObject"
+      Resource = "${module.docs_bucket.arn}/*"
+    }
+    error_message = "chat-api reads the corpus only to open citations: GetObject, nothing else."
   }
 
   assert {

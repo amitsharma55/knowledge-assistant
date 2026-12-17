@@ -1,5 +1,4 @@
 ---
-url: https://wd5-impl.workday.com/sf_demo/d/benefits-enrollment
 updated: 2026-08-06
 ---
 # Benefits Enrollment

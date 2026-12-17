@@ -1,5 +1,4 @@
 ---
-url: https://sf-demo.coupahost.com/coupapay/virtual-cards
 updated: 2026-08-20
 ---
 # Coupa Pay Virtual Cards

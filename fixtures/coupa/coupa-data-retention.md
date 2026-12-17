@@ -1,5 +1,4 @@
 ---
-url: https://sf-demo.coupahost.com/middleware/data-retention
 updated: 2026-08-05
 ---
 # Data Retention

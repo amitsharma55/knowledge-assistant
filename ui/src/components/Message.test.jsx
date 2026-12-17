@@ -36,6 +36,29 @@ describe('Message', () => {
     expect(link.closest('li').textContent).toBe('AVR SOAP Service[1] Operations · [2] Errors');
   });
 
+  it('opens an s3 source through chat-api with the team header', async () => {
+    const win = { location: {}, document: { body: {} } };
+    vi.spyOn(window, 'open').mockReturnValue(win);
+    URL.createObjectURL = vi.fn(() => 'blob:doc');
+    URL.revokeObjectURL = vi.fn();
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('# AVR'));
+    render(<Message role="assistant" content="See [1]." team="coupa" onSelectChunk={vi.fn()}
+      citations={[{ id: 'c', pageId: 'p', pageTitle: 'AVR', url: 's3://docs/coupa/avr.md' }]} />);
+    fireEvent.click(screen.getByRole('button', { name: 'AVR' }));
+    await waitFor(() => expect(win.location.href).toBe('blob:doc'));
+    const [path, init] = fetchMock.mock.calls[0];
+    expect(path).toBe('/v1/source?url=' + encodeURIComponent('s3://docs/coupa/avr.md'));
+    expect(init.headers['X-Team']).toBe('coupa');
+    vi.restoreAllMocks();
+  });
+
+  it('does not link a source it cannot open', () => {
+    render(<Message role="assistant" content="See [1]." onSelectChunk={vi.fn()}
+      citations={[{ id: 'c', pageId: 'p', pageTitle: 'AVR', url: 'file:///x/avr.md' }]} />);
+    expect(screen.queryByRole('link', { name: 'AVR' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'AVR' })).toBeNull();
+  });
+
   it('shows the searching state before any answer text arrives', () => {
     render(<Message role="assistant" content="" retrieving citations={[]} />);
     expect(screen.getByText(/Searching your team/)).toBeTruthy();

@@ -1,5 +1,4 @@
 ---
-url: https://sf-demo.coupahost.com/middleware/supplier-notifications
 updated: 2026-08-09
 ---
 # Supplier Actionable Notifications

@@ -1,5 +1,4 @@
 ---
-url: https://sf-demo.service-now.com/kb_view.do?sysparm_article=KB0020040
 updated: 2026-07-23
 ---
 # California Data Call

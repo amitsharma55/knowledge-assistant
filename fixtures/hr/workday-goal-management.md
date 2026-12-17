@@ -1,5 +1,4 @@
 ---
-url: https://wd5-impl.workday.com/sf_demo/d/goal-management
 updated: 2026-07-20
 ---
 # Goal Management

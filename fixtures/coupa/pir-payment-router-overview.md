@@ -1,5 +1,4 @@
 ---
-url: https://sf-demo.coupahost.com/middleware/pir/overview
 updated: 2026-08-12
 ---
 # PIR Payment Router Overview

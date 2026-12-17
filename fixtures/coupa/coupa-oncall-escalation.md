@@ -1,5 +1,4 @@
 ---
-url: https://sf-demo.coupahost.com/middleware/oncall-escalation
 updated: 2026-09-05
 ---
 # Coupa Middleware On-Call and Escalation

@@ -1,5 +1,4 @@
 ---
-url: https://sf-demo.coupahost.com/middleware/cxml-security
 updated: 2026-08-07
 ---
 # cXML Security

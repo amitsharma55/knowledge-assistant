@@ -1,5 +1,4 @@
 ---
-url: https://sf-demo.coupahost.com/middleware/rcv/bridge
 updated: 2026-07-17
 ---
 # Receiving Events Bridge

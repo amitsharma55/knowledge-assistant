@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Commands
 
-- Local stack: follow README "Local dev" order, or use `/run-local`. `make seed` = pull embed model + drop index + index `fixtures/{coupa,star,hr}` + refresh.
+- Local stack: follow README "Local dev" order, or use `/run-local`. `make seed` = pull embed model + drop index + copy `fixtures/{coupa,star,hr}` into LocalStack `ka-docs-local` + index from there (as the AWS reseed does) + refresh. Needs LocalStack up (`make dev-up`).
 - Tests: `go test ./...`; single test: `go test ./internal/rag -run TestName`. Also `go vet ./...`.
 - Lint: `make lint` (golangci-lint v2, config in `.golangci.yml`).
 - Terraform: `make tf-check` runs fmt, validate, `terraform test` (mocked AWS provider) and the script tests; it needs no credentials.
@@ -34,6 +34,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - A dev server started from a Claude session dies when the session ends unless detached (`nohup … & disown`); `/run-local` does this.
 - Team is required on every indexed doc and every request (`X-Team` header; dev identity via `X-Dev-User`) and is never inferred from content or path. Read `docs/superpowers/specs/2026-08-30-team-segregation-design.md` before changing retrieval scoping.
 - "Save to KB" uploads: pending ones live at `s3://<docs-bucket>/review/<team>/<id>.json` (`KA_REVIEW_BUCKET`), approved ones at `<team>/uploads/<id>.md`, which the reseed indexes. `seed-s3` must stay `aws s3 cp`, never `sync --delete`, or approved uploads are wiped. Approve-time PageID/body must match the reseed's (`TestS3Page_MatchesApprovedUpload`) or a same-day reseed duplicates chunks.
+- Citations open the indexed file via `GET /v1/source?url=s3://…` (team-prefix checked; needs `KA_REVIEW_BUCKET`, which is the docs bucket). Don't put `url:` front matter on fixtures: the old fake system-of-record links were dead in the demo. A real `url:` (http/https) still wins and opens directly.
 - `fixtures/` is fabricated demo data. Docs are self-contained `##` sections of under ~800 words, with retrievable facts as bullets, not tables.
 
 ## Conventions
