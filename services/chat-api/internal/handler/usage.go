@@ -51,8 +51,8 @@ const (
 	maxRecentQueries = 100
 	// maxRange bounds one request's reads: every month in range is a Query.
 	maxRange = 366 * 24 * time.Hour
-	// rateDays is the window a team's $/token rate is averaged over: long
-	// enough to smooth one heavy day, short enough to follow a model change.
+	// rateDays is the window the $/token rate is averaged over: long enough
+	// to smooth one heavy day, short enough to follow a model change.
 	rateDays = 30
 )
 
@@ -91,12 +91,15 @@ type usageResponse struct {
 	// Prices are USD per 1M tokens, the rates every cost here was computed with.
 	Prices     usage.Prices `json:"prices"`
 	PricesAsOf string       `json:"pricesAsOf"`
-	// Rates is each team's actual USD per 1M tokens over the last rateDays
-	// (its own model and input/output mix). The Usage tab uses it to keep a
-	// limit's daily tokens and monthly cost consistent. Absent: no priced usage.
-	Rates   map[string]float64 `json:"rates"`
-	Series  []usagePoint       `json:"series"`
-	Queries []usagestore.Item  `json:"queries"`
+	// Rate is the actual USD per 1M tokens over the last rateDays, pooled
+	// over every team the caller belongs to. One rate for all teams: they run
+	// the same pipeline, and per-team rates from a few queries swung 2x on
+	// how many cheap rerank tokens a question happened to use, so the same
+	// dollar limit meant different token limits per team. The Usage tab uses
+	// it to link a limit's daily tokens and monthly cost. 0: no priced usage.
+	Rate    float64           `json:"rate"`
+	Series  []usagePoint      `json:"series"`
+	Queries []usagestore.Item `json:"queries"`
 }
 
 func (h *UsageHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -153,7 +156,7 @@ func (h *UsageHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	resp := usageResponse{
 		Enabled: true, From: from.Format("2006-01-02"), To: toDay.Format("2006-01-02"), GroupBy: groupBy,
-		Limits: map[string]teamLimit{}, Prices: h.Prices, PricesAsOf: h.PricesAsOf, Rates: map[string]float64{}, Series: []usagePoint{}, Queries: []usagestore.Item{},
+		Limits: map[string]teamLimit{}, Prices: h.Prices, PricesAsOf: h.PricesAsOf, Series: []usagePoint{}, Queries: []usagestore.Item{},
 	}
 	saved, err := h.Store.Limits(r.Context())
 	if err != nil {
@@ -191,37 +194,19 @@ func (h *UsageHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 
 		// Limits always describe today and this month -- what the alarms
-		// watch -- whatever range was asked for. The same read gives the
-		// team's rate over the last rateDays, which may start last month.
-		rateFrom := today.AddDate(0, 0, -rateDays)
-		readFrom := monthStart
-		if rateFrom.Before(readFrom) {
-			readFrom = rateFrom
-		}
-		recent, err := h.Store.Query(r.Context(), t, readFrom, now)
+		// watch -- whatever range was asked for.
+		recent, err := h.Store.Query(r.Context(), t, monthStart, now)
 		if err != nil {
 			h.Log.Error("usage month-to-date query failed", "err", err, "team", t)
 			http.Error(w, "usage store unavailable", http.StatusBadGateway)
 			return
 		}
 		var tl teamLimit
-		var rateTokens int
-		var rateCost float64
 		for _, it := range recent {
-			tok := it.InputTokens + it.OutputTokens
-			if !it.Time.Before(rateFrom) {
-				rateTokens += tok
-				rateCost += it.CostUSD
-			}
-			if !it.Time.Before(monthStart) {
-				tl.MonthCostUSD += it.CostUSD
-			}
+			tl.MonthCostUSD += it.CostUSD
 			if !it.Time.Before(today) {
-				tl.TodayTokens += tok
+				tl.TodayTokens += it.InputTokens + it.OutputTokens
 			}
-		}
-		if rateTokens > 0 && rateCost > 0 {
-			resp.Rates[t] = rateCost / float64(rateTokens) * 1e6
 		}
 
 		lim, ok := saved[t]
@@ -233,6 +218,25 @@ func (h *UsageHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		tl.DailyTokens, tl.MonthlyCostUSD, tl.AlarmFraction = lim.DailyTokens, lim.MonthlyCostUSD, h.AlarmFraction
 		resp.Limits[t] = tl
+	}
+
+	rateFrom := today.AddDate(0, 0, -rateDays)
+	var rateTokens int
+	var rateCost float64
+	for _, t := range allowedTeams(r, scope.Team()) {
+		items, err := h.Store.Query(r.Context(), t, rateFrom, now)
+		if err != nil {
+			h.Log.Error("usage rate query failed", "err", err, "team", t)
+			http.Error(w, "usage store unavailable", http.StatusBadGateway)
+			return
+		}
+		for _, it := range items {
+			rateTokens += it.InputTokens + it.OutputTokens
+			rateCost += it.CostUSD
+		}
+	}
+	if rateTokens > 0 && rateCost > 0 {
+		resp.Rate = rateCost / float64(rateTokens) * 1e6
 	}
 
 	for _, p := range points {
@@ -283,26 +287,30 @@ func (h *UsageHandler) SetLimit(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// usageTeams resolves the team parameter against what the caller may see.
-func usageTeams(r *http.Request, selected team.Team) ([]string, bool) {
+// allowedTeams is every team the caller belongs to.
+func allowedTeams(r *http.Request, selected team.Team) []string {
 	allowed, ok := middleware.AllowedFromContext(r.Context())
 	if !ok {
 		allowed = []team.Team{selected}
 	}
+	out := make([]string, 0, len(allowed))
+	for _, t := range allowed {
+		out = append(out, t.Slug())
+	}
+	return out
+}
+
+// usageTeams resolves the team parameter against what the caller may see.
+func usageTeams(r *http.Request, selected team.Team) ([]string, bool) {
+	all := allowedTeams(r, selected)
 	switch want := r.URL.Query().Get("team"); want {
 	case "":
 		return []string{selected.Slug()}, true
 	case "all":
-		out := make([]string, 0, len(allowed))
-		for _, t := range allowed {
-			out = append(out, t.Slug())
-		}
-		return out, true
+		return all, true
 	default:
-		for _, t := range allowed {
-			if t.Slug() == want {
-				return []string{want}, true
-			}
+		if slices.Contains(all, want) {
+			return []string{want}, true
 		}
 		return nil, false
 	}
