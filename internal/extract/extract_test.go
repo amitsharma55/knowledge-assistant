@@ -73,18 +73,79 @@ func makeDocx(t *testing.T, paras ...string) []byte {
 	for _, p := range paras {
 		body.WriteString("<w:p><w:r><w:t>" + p + "</w:t></w:r></w:p>")
 	}
-	doc := `<?xml version="1.0"?><w:document xmlns:w="x"><w:body>` + body.String() + `</w:body></w:document>`
+	return makeDocxXML(t, body.String(), "")
+}
+
+// makeDocxXML zips a document.xml body and, when styles is set, a styles.xml.
+func makeDocxXML(t *testing.T, body, styles string) []byte {
+	t.Helper()
+	files := map[string]string{
+		"word/document.xml": `<?xml version="1.0"?><w:document xmlns:w="x"><w:body>` + body + `</w:body></w:document>`,
+	}
+	if styles != "" {
+		files["word/styles.xml"] = `<?xml version="1.0"?><w:styles xmlns:w="x">` + styles + `</w:styles>`
+	}
 	var buf bytes.Buffer
 	zw := zip.NewWriter(&buf)
-	w, err := zw.Create("word/document.xml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := w.Write([]byte(doc)); err != nil {
-		t.Fatal(err)
+	for name, content := range files {
+		w, err := zw.Create(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := w.Write([]byte(content)); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if err := zw.Close(); err != nil {
 		t.Fatal(err)
 	}
 	return buf.Bytes()
+}
+
+func para(style, text string) string {
+	ppr := ""
+	if style != "" {
+		ppr = `<w:pPr><w:pStyle w:val="` + style + `"/></w:pPr>`
+	}
+	return `<w:p>` + ppr + `<w:r><w:t>` + text + `</w:t></w:r></w:p>`
+}
+
+// Flattened to one line, a whole policy was one heading-less section, so its
+// chunks were fixed-size windows cut mid-topic and every citation read
+// "Enterprise_Leave_Policy_2027.docx" with no section. Headings, list items
+// and table rows now survive as markdown lines the chunker splits on.
+func TestFromBytes_DOCXKeepsStructure(t *testing.T) {
+	cell := func(s string) string { return `<w:tc><w:tcPr/>` + para("", s) + `</w:tc>` }
+	list := `<w:p><w:pPr><w:pStyle w:val="ListParagraph"/><w:numPr><w:numId w:val="1"/></w:numPr></w:pPr>` +
+		`<w:r><w:t>Single PTO bank</w:t></w:r></w:p>`
+	body := para("Title", "Leave Policy 2027") +
+		para("", "Owner: HR &amp; Rewards") +
+		para("Heading1", "1. Purpose") +
+		para("", "Applies to all employees.") +
+		para("Heading2", "Changes") +
+		list +
+		`<w:tbl><w:tblPr/><w:tr>` + cell("Tier") + cell("Carryover") + `</w:tr>` +
+		`<w:tr>` + cell("3 to 7 years") + cell("60 hrs") + `</w:tr></w:tbl>` +
+		para("Berschrift1", "Kontakt") +
+		para("Heading1", "")
+	// A non-English Word names its style ids in its own language; styles.xml
+	// still carries the built-in "heading 1" name.
+	styles := `<w:style w:type="paragraph" w:styleId="Berschrift1"><w:name w:val="heading 1"/></w:style>`
+
+	got, err := extract.FromBytes("policy.docx", makeDocxXML(t, body, styles))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "## Leave Policy 2027\n" +
+		"Owner: HR & Rewards\n" +
+		"\n## 1. Purpose\n" +
+		"Applies to all employees.\n" +
+		"\n### Changes\n" +
+		"- Single PTO bank\n" +
+		"Tier | Carryover\n" +
+		"3 to 7 years | 60 hrs\n" +
+		"\n## Kontakt\n"
+	if got != want {
+		t.Fatalf("got:\n%s\nwant:\n%s", got, want)
+	}
 }
