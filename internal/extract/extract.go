@@ -73,8 +73,10 @@ func fromPDF(data []byte) (string, error) {
 
 // wTextRe pulls the text out of every <w:t> run. We deliberately avoid a full
 // OOXML parse: a regex over document.xml is enough to recover readable prose
-// for chunking, and adds no dependency.
-var wTextRe = regexp.MustCompile(`(?s)<w:t[^>]*>(.*?)</w:t>`)
+// for chunking, and adds no dependency. The tag name must end at "<w:t":
+// <w:tbl>, <w:tr>, <w:tc> share the prefix, and matching them dumped raw
+// table XML into the text.
+var wTextRe = regexp.MustCompile(`(?s)<w:t(?:\s[^>]*)?>(.*?)</w:t>`)
 
 func fromDOCX(data []byte) (string, error) {
 	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))

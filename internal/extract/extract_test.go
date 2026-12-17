@@ -40,6 +40,23 @@ func TestFromBytes_DOCX(t *testing.T) {
 	}
 }
 
+// A Word table's <w:tbl>/<w:tblPr>/<w:tr>/<w:tc> tags all start with "<w:t";
+// a pattern that matched them pasted raw table XML into the indexed text
+// (73% of a real leave-policy upload), and the upload stopped being retrievable.
+func TestFromBytes_DOCXTableKeepsOnlyText(t *testing.T) {
+	table := `</w:t></w:r></w:p><w:tbl><w:tblPr><w:tblW w:w="0"/></w:tblPr>` +
+		`<w:tr><w:tc><w:tcPr/><w:p><w:r><w:t xml:space="preserve">60 hrs</w:t></w:r></w:p></w:tc></w:tr>` +
+		`</w:tbl><w:p><w:r><w:t>`
+	data := makeDocx(t, "Carryover"+table+"Sick leave")
+	got, err := extract.FromBytes("policy.docx", data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(got, "<") || !strings.Contains(got, "60 hrs") || !strings.Contains(got, "Sick leave") {
+		t.Fatalf("docx table text wrong: %q", got)
+	}
+}
+
 func TestSupported_OfficeFormats(t *testing.T) {
 	for _, n := range []string{"a.docx", "b.xlsx"} {
 		if !extract.Supported(n) {
